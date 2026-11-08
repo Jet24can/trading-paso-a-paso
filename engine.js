@@ -435,12 +435,112 @@
     };
   }
 
+
+  /* ================= EMA + RSI + MACD (estrategia del video) ================= */
+  function macd(v, f, sl, g) {
+    var ef = ema(v, f), es = ema(v, sl), m = new Array(v.length).fill(NaN), sig = new Array(v.length).fill(NaN), i;
+    for (i = 0; i < v.length; i++) if (isFinite(ef[i]) && isFinite(es[i])) m[i] = ef[i] - es[i];
+    var first = -1;
+    for (i = 0; i < v.length; i++) if (isFinite(m[i])) { first = i; break; }
+    if (first >= 0) { var sub = ema(m.slice(first), g); for (i = 0; i < sub.length; i++) sig[first + i] = sub[i]; }
+    var h = m.map(function (x, k) { return isFinite(x) && isFinite(sig[k]) ? x - sig[k] : NaN; });
+    return { macd: m, sig: sig, hist: h };
+  }
+  var IND_DEF = { trend: 'ema200', rsiLen: 14, rsiBuy: 40, rsiSell: 60, rsiWin: 5, macdF: 12, macdS: 26, macdG: 9, dir: 'both',
+    swing: 10, buf: 0.25, maxStopAtr: 4, rr: 2, maxBars: 30, costPct: 0.02, riskPct: 1, capital: 10000, oosPct: 30, exitMacd: false, warmup: 210 };
+  function indSeries(c, cfgIn) {
+    var cfg = Object.assign({}, IND_DEF, cfgIn || {}), cl = c.map(function (x) { return x.c; }), m = macd(cl, cfg.macdF, cfg.macdS, cfg.macdG);
+    return { e20: ema(cl, 20), e50: ema(cl, 50), e100: ema(cl, 100), e200: ema(cl, 200), rsi: rsi(cl, cfg.rsiLen), macd: m.macd, sig: m.sig, hist: m.hist, atr: atr(c, 14) };
+  }
+  function indConds(k, S, c, cfg, side) {
+    var x = c[k].c, a = S.e20[k], b = S.e50[k], d = S.e100[k], e = S.e200[k], tr, j, r = false, mo;
+    if (cfg.trend === 'all') tr = side === 1 ? (x > a && x > b && x > d && x > e) : (x < a && x < b && x < d && x < e);
+    else if (cfg.trend === 'long') tr = side === 1 ? (x > d && x > e) : (x < d && x < e);
+    else tr = side === 1 ? x > e : x < e;
+    for (j = Math.max(0, k - cfg.rsiWin + 1); j <= k; j++) if (isFinite(S.rsi[j]) && (side === 1 ? S.rsi[j] < cfg.rsiBuy : S.rsi[j] > cfg.rsiSell)) r = true;
+    mo = side === 1 ? S.macd[k] > S.sig[k] : S.macd[k] < S.sig[k];
+    return { trend: !!tr, rsi: r, macd: !!mo, all: !!(tr && r && mo) };
+  }
+  /* c: velas CERRADAS. Devuelve operaciones, métricas (todas / compras / ventas / tramo reservado) y el estado de la última vela. */
+  function indRun(c, cfgIn) {
+    var cfg = Object.assign({}, IND_DEF, cfgIn || {}), n = c.length, S = indSeries(c, cfg), i;
+    var cap = cfg.capital, risk = cfg.riskPct / 100, eq = 1, pos = null, trades = [], curve = new Array(n).fill(1), inPos = 0;
+    function levels(k, side, ref) {
+      var ext = side === 1 ? Infinity : -Infinity;
+      for (var m = Math.max(0, k - cfg.swing + 1); m <= k; m++) ext = side === 1 ? Math.min(ext, c[m].l) : Math.max(ext, c[m].h);
+      var a = S.atr[k], stop = side === 1 ? ext - cfg.buf * a : ext + cfg.buf * a, dist = Math.abs(ref - stop);
+      var ok = isFinite(a) && dist > 0 && dist <= cfg.maxStopAtr * a && (side === 1 ? stop < ref : stop > ref);
+      return { stop: stop, dist: dist, atr: a, stopAtr: dist / a, ok: ok };
+    }
+    function sigAt(k) {
+      if (k < 1) return 0;
+      var side = 0, sd;
+      for (sd = 1; sd >= -1; sd -= 2) {
+        if ((sd === 1 && cfg.dir === 'short') || (sd === -1 && cfg.dir === 'long')) continue;
+        var cur = indConds(k, S, c, cfg, sd), prev = indConds(k - 1, S, c, cfg, sd);
+        if (cur.all && !prev.all) side = sd;
+      }
+      return side;
+    }
+    for (i = 0; i < n; i++) {
+      if (pos && i >= pos.i0) {
+        inPos++;
+        var b = c[i], ex = checkExit(pos, b);
+        if (!ex && cfg.exitMacd && isFinite(S.macd[i]) && ((pos.dir === 1 && S.macd[i] < S.sig[i]) || (pos.dir === -1 && S.macd[i] > S.sig[i]))) ex = { price: b.c, reason: 'macd' };
+        if (!ex && i - pos.i0 + 1 >= cfg.maxBars) ex = { price: b.c, reason: 'tiempo' };
+        if (ex) {
+          var R = pos.dir * (ex.price - pos.entry) / pos.dist - pos.entry * cfg.costPct / 100 / pos.dist;
+          var pnl = cap * eq * risk * R;
+          eq *= Math.max(0, 1 + risk * R);
+          trades.push({ i0: pos.i0, i1: i, t0: c[pos.i0].t, t1: b.t, dir: pos.dir, entry: pos.entry, stop: pos.stop, tp: pos.tp, exit: ex.price, R: R, pnl: pnl, reason: ex.reason, sigI: pos.sigI });
+          pos = null;
+        }
+      }
+      curve[i] = eq;
+      if (!pos && i < n - 1 && i >= cfg.warmup) {
+        var sd2 = sigAt(i);
+        if (sd2) {
+          var lv = levels(i, sd2, c[i].c), en = c[i + 1].o, dd = Math.abs(en - lv.stop);
+          if (lv.ok && dd > 0 && dd <= cfg.maxStopAtr * lv.atr && (sd2 === 1 ? lv.stop < en : lv.stop > en))
+            pos = { dir: sd2, i0: i + 1, entry: en, stop: lv.stop, dist: dd, tp: en + sd2 * dd * cfg.rr, sigI: i };
+        }
+      }
+    }
+    var open = null;
+    if (pos && pos.i0 <= n - 1) {
+      var lc = c[n - 1].c, fR = pos.dir * (lc - pos.entry) / pos.dist;
+      open = { i0: pos.i0, i1: n - 1, t0: c[pos.i0].t, t1: c[n - 1].t, dir: pos.dir, entry: pos.entry, stop: pos.stop, tp: pos.tp, exit: lc, R: fR, pnl: cap * eq * risk * fR, reason: 'abierta', open: true, sigI: pos.sigI };
+    }
+    var last = n - 1, pend = null, up = null, dn = null;
+    if (n > 1) {
+      up = indConds(last, S, c, cfg, 1); dn = indConds(last, S, c, cfg, -1);
+      var sg = !pos ? sigAt(last) : 0;
+      if (sg) {
+        var l2 = levels(last, sg, c[last].c);
+        if (l2.ok) pend = { dir: sg, ref: c[last].c, stop: l2.stop, tp: c[last].c + sg * l2.dist * cfg.rr, dist: l2.dist, stopAtr: l2.stopAtr,
+          riskAmt: cap * eq * risk, units: cap * eq * risk / l2.dist, rewardAmt: cap * eq * risk * cfg.rr };
+      }
+    }
+    var split = Math.floor(n * (1 - cfg.oosPct / 100)), w = Math.min(cfg.warmup, n - 1);
+    var bh = new Array(n).fill(1);
+    for (i = w; i < n; i++) bh[i] = c[i].c / c[w].c;
+    return {
+      cfg: cfg, S: S, trades: trades, open: open, curve: curve, bh: bh, eq: eq, capital: cap * eq, split: split,
+      m: metrics(trades), mL: metrics(trades.filter(function (t) { return t.dir === 1; })), mS: metrics(trades.filter(function (t) { return t.dir === -1; })),
+      mIS: metrics(trades.filter(function (t) { return t.i0 < split; })), mOOS: metrics(trades.filter(function (t) { return t.i0 >= split; })),
+      dd: maxDrawdown(curve), ret: (eq - 1) * 100, hold: n > w ? (c[n - 1].c / c[w].c - 1) * 100 : NaN, exposure: n > w ? inPos / (n - w) * 100 : 0,
+      status: { n: n, last: last, close: n ? c[last].c : NaN, up: up, dn: dn, pend: pend, hasOpen: !!pos, t: n ? c[last].t : NaN,
+        e20: S.e20[last], e50: S.e50[last], e100: S.e100[last], e200: S.e200[last], rsi: S.rsi[last], macd: S.macd[last], sig: S.sig[last], atr: S.atr[last] }
+    };
+  }
+
   var api = {
     mulberry32: mulberry32, genSeries: genSeries, sma: sma, ema: ema, rsi: rsi, atr: atr,
     checkExit: checkExit, buildSignals: buildSignals, metrics: metrics, maxDrawdown: maxDrawdown,
     backtest: backtest, calcRisk: calcRisk, capitalAfterLosses: capitalAfterLosses,
     journalR: journalR, parseCSV: parseCSV,
-    nyShift: nyShift, aggregate: aggregate, genIntraday: genIntraday, goldPrepare: goldPrepare, goldRun: goldRun, GOLD_DEF: GOLD_DEF
+    nyShift: nyShift, aggregate: aggregate, genIntraday: genIntraday, goldPrepare: goldPrepare, goldRun: goldRun, GOLD_DEF: GOLD_DEF,
+    macd: macd, IND_DEF: IND_DEF, indSeries: indSeries, indConds: indConds, indRun: indRun
   };
   root.TPE = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

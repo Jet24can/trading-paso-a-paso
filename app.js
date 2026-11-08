@@ -30,7 +30,7 @@
 
   /* ---------- estado persistente ---------- */
   var KEY = 'tpp_v1';
-  function defaults() { return { done: {}, quiz: {}, exam: {}, journal: [], plan: {}, check: {}, theme: 'auto', gold: { cfg: {}, mode: 'intraday' } }; }
+  function defaults() { return { done: {}, quiz: {}, exam: {}, journal: [], plan: {}, check: {}, theme: 'auto', gold: { cfg: {}, mode: 'intraday' }, ind: {} }; }
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
@@ -183,6 +183,8 @@
     plan: { t: 'Mi plan y checklist', tab: 'practicar', up: 'practicar', v: vPlan, m: mPlan },
     estrategias: { t: 'Estrategias', tab: 'practicar', up: 'practicar', v: vEstrategias },
     oro: { t: 'Oro swing', tab: 'practicar', up: 'practicar', v: vOro, m: mOro },
+    oroind: { t: 'Oro · EMA, RSI y MACD', tab: 'practicar', up: 'practicar', v: function () { return vInd('oro'); }, m: function () { mInd('oro'); } },
+    nasdaq: { t: 'Nasdaq · EMA, RSI y MACD', tab: 'practicar', up: 'practicar', v: function () { return vInd('nasdaq'); }, m: function () { mInd('nasdaq'); } },
     diario: { t: 'Diario', tab: 'diario', v: vDiario },
     mas: { t: 'Más', tab: 'mas', v: vMas },
     glosario: { t: 'Glosario', tab: 'mas', up: 'mas', v: vGlosario, m: mGlosario }
@@ -326,6 +328,8 @@
   function vPracticar() {
     return '<div class="stack">' +
       [['oro', 'Oro swing con gráfico', 'Tu estrategia con EMA 20/50: velas 1D y 4H, cuándo comprar o vender, stop, objetivo y resultado.'],
+       ['oroind', 'Oro con EMA, RSI y MACD', 'La estrategia del video de los 3 indicadores, con compra y venta, gráfico, stop y objetivo.'],
+       ['nasdaq', 'Nasdaq con EMA, RSI y MACD', 'La misma estrategia aplicada al Nasdaq 100, con gráfico diario o de 4 horas.'],
        ['simulador', 'Simulador de trading', 'Velas simuladas: abrí compras y ventas con stop y objetivo, y mirá cómo se resuelven.'],
        ['backtest', 'Backtester', 'Probá cuatro estrategias con datos simulados o con tu propio CSV. Incluye tramo out-of-sample.'],
        ['calculadora', 'Calculadora de riesgo', 'Cuántas unidades comprar según tu capital, tu riesgo y tu stop.'],
@@ -962,6 +966,401 @@
     return n;
   }
 
+
+  /* ---------- Oro y Nasdaq con EMA + RSI + MACD (estrategia del video) ---------- */
+  var IND_ASSETS = {
+    oro: { key: 'oro', route: 'oroind', title: 'Oro con EMA, RSI y MACD', name: 'Oro', unit: 'oz', unitTxt: 'Cada onza gana o pierde 1 dólar por cada dólar que se mueve el precio.', costPct: 0.015, start: 3800,
+      syms: [['GC=F', 'Futuros GC=F'], ['XAUUSD=X', 'Spot XAUUSD']] },
+    nasdaq: { key: 'nasdaq', route: 'nasdaq', title: 'Nasdaq con EMA, RSI y MACD', name: 'Nasdaq', unit: 'unidades', unitTxt: 'Cada unidad gana o pierde 1 dólar por cada punto que se mueve el índice (como un CFD).', costPct: 0.02, start: 18000,
+      syms: [['^NDX', 'Nasdaq 100 (^NDX)'], ['NQ=F', 'Futuros NQ=F']] }
+  };
+  var ICACHE = 'tpp_ind_v1', ind = {};
+  var IEC = { e20: '#E5484D', e50: '#F5A524', e100: '#2BC4D6', e200: '#6A7BF2' };
+  function iA() { return cur.name === 'nasdaq' ? 'nasdaq' : 'oro'; }
+  function iS(a) {
+    if (!S.ind || typeof S.ind !== 'object') S.ind = {};
+    if (!S.ind[a]) S.ind[a] = { cfg: {}, tf: '1d', dir: 'both', sym: IND_ASSETS[a].syms[0][0] };
+    return S.ind[a];
+  }
+  function iSt(a) {
+    if (!ind[a]) ind[a] = { src: /^https?:$/.test(location.protocol) ? 'live' : 'demo', raw: null, partial: false, loading: false, err: '', info: '', csvText: '', csvErr: '', csvInfo: '',
+      csvRaw: null, view: null, cross: null, focus: null, showTrades: true, optOpen: false, run: null, candles: [], ser: null, seed: a === 'oro' ? 3 : 5, drawQ: 0, note: '' };
+    return ind[a];
+  }
+  function iCfg(a) { var p = iS(a); return Object.assign({}, E.IND_DEF, { costPct: IND_ASSETS[a].costPct }, p.cfg || {}, { dir: p.dir }); }
+  function fdu(t) { if (!isFinite(t)) return '–'; var d = new Date(t), pd = function (x) { return (x < 10 ? '0' : '') + x; }; return pd(d.getUTCDate()) + '/' + pd(d.getUTCMonth() + 1) + '/' + String(d.getUTCFullYear()).slice(2); }
+  function ftx(t, tf) { return tf === '4h' ? fdt(t) : fdu(t); }
+
+  function iCompute(a) {
+    var st = iSt(a), cfg = iCfg(a); st.note = '';
+    if (!st.raw || !st.raw.length) { st.run = null; st.candles = []; st.ser = null; return; }
+    var all = st.raw, closed = st.partial ? all.slice(0, -1) : all;
+    st.candles = all;
+    if (closed.length < cfg.warmup + 30) { st.run = null; st.ser = null; st.note = 'Hacen falta al menos ' + (cfg.warmup + 30) + ' velas (hay ' + closed.length + '). La EMA 200 necesita historia.'; return; }
+    st.run = E.indRun(closed, cfg); st.ser = E.indSeries(all, cfg);
+  }
+  function iRows(c) { return c.map(function (x) { return [x.t, +x.o.toFixed(2), +x.h.toFixed(2), +x.l.toFixed(2), +x.c.toFixed(2)]; }); }
+  function iUnrows(r) { return r.map(function (x) { return { t: x[0], o: x[1], h: x[2], l: x[3], c: x[4] }; }); }
+  function iCacheGet(key) { try { var o = JSON.parse(localStorage.getItem(ICACHE)) || {}; return o[key] || null; } catch (e) { return null; } }
+  function iCacheSet(key, val) {
+    try { var o = JSON.parse(localStorage.getItem(ICACHE)) || {}; o[key] = val; localStorage.setItem(ICACHE, JSON.stringify(o)); } catch (e) { /* sin espacio */ }
+  }
+  function iLoad(a) {
+    var st = iSt(a), p = iS(a), A = IND_ASSETS[a];
+    st.err = ''; st.cross = null; st.view = null; st.focus = null; st.partial = false;
+    if (st.src === 'demo') {
+      st.raw = p.tf === '4h' ? E.aggregate(E.genIntraday({ days: 330, seed: st.seed, start: A.start }), 4 * 3600000) : E.genSeries({ n: 2500, seed: st.seed, start: A.start, mode: 'mixed' });
+      st.info = 'Datos simulados (ficticios). Sirven para ver cómo se ve la estrategia, no para saber si gana en el mercado real.';
+      iCompute(a); return;
+    }
+    if (st.src === 'csv') {
+      if (st.csvRaw) {
+        var pp = E.goldPrepare(st.csvRaw, null);
+        if (p.tf === '4h' && pp.h4) st.raw = pp.h4;
+        else { st.raw = pp.d1; if (p.tf === '4h') { st.err = 'Tu archivo no tiene velas de menos de un día: muestro el gráfico diario.'; p.tf = '1d'; save(); } }
+        st.info = st.csvInfo; iCompute(a);
+      } else { st.raw = null; st.run = null; st.candles = []; }
+      return;
+    }
+    iFetch(a);
+  }
+  function iFetch(a) {
+    var st = iSt(a), p = iS(a), A = IND_ASSETS[a], tf = p.tf, key = a + '|' + p.sym + '|' + tf;
+    st.loading = true; st.err = '';
+    var done = function () { st.loading = false; st.view = null; iCompute(a); if (cur.name === A.route) render(); };
+    var url = 'api/gold?symbol=' + encodeURIComponent(p.sym) + (tf === '1d' ? '&interval=1d&range=10y' : '&interval=1h&range=2y'), req;
+    try { req = fetch(url); } catch (e) { req = Promise.reject(e); }
+    Promise.resolve(req).then(function (r) {
+      return r.json().catch(function () { throw new Error('La respuesta no es válida (' + r.status + ')'); }).then(function (j) {
+        if (!r.ok || !j.candles || !j.candles.length) throw new Error(j && j.error ? j.error : 'Error ' + r.status);
+        return j;
+      });
+    }).then(function (j) {
+      var c = j.candles.slice().sort(function (x, y) { return x.t - y.t; }), partial = false;
+      if (tf === '4h') { var pr = E.goldPrepare(c, Date.now()); c = pr.h4 || []; partial = !!pr.openH4; }
+      else partial = !!j.partial;
+      if (c.length < 60) throw new Error('Llegaron muy pocas velas');
+      st.raw = c; st.partial = partial;
+      st.info = A.name + ' · ' + p.sym + ' · velas de ' + (tf === '1d' ? '1 día' : '4 horas') + ' · actualizado ' + fdt(Date.now()) + ' · último dato ' + ftx(c[c.length - 1].t, tf);
+      iCacheSet(key, { ts: Date.now(), partial: partial, rows: iRows(c) });
+      done();
+    }).catch(function (e) {
+      var c = iCacheGet(key), msg = e && e.message ? e.message : 'sin conexión';
+      if (c && c.rows) {
+        st.raw = iUnrows(c.rows); st.partial = !!c.partial; st.err = 'No pude actualizar (' + msg + '). Muestro los últimos datos guardados, del ' + fdt(c.ts) + '.'; st.info = p.sym + ' · datos guardados';
+      } else {
+        st.err = 'No pude traer datos en vivo (' + msg + '). Muestro datos simulados. Si la app está en Vercel, revisá que exista la carpeta api con la versión nueva.';
+        st.src = 'demo'; st.raw = tf === '4h' ? E.aggregate(E.genIntraday({ days: 330, seed: st.seed, start: A.start }), 4 * 3600000) : E.genSeries({ n: 2500, seed: st.seed, start: A.start, mode: 'mixed' });
+        st.info = 'Datos simulados (ficticios).'; st.partial = false;
+      }
+      done();
+    });
+  }
+
+  function iViewReset(a, focusIdx) {
+    var st = iSt(a), n = st.candles.length; if (!n) return;
+    var count = Math.min(n, iS(a).tf === '4h' ? 70 : 90);
+    st.view = { start: focusIdx != null ? focusIdx - count * 0.4 : n - count + Math.round(count * 0.08), count: count };
+    iClamp(a);
+  }
+  function iClamp(a) { var st = iSt(a), v = st.view, n = st.candles.length; if (v) v.start = Math.max(-v.count * 0.1, Math.min(n - v.count * 0.8, v.start)); }
+  function iZoom(a, f) {
+    var st = iSt(a), v = st.view, n = st.candles.length; if (!v) return;
+    var end = v.start + v.count, c = Math.max(25, Math.min(Math.min(n, 600), Math.round(v.count * f)));
+    v.count = c; v.start = end - c; iClamp(a); iSched(a);
+  }
+  function iSched(a) { var st = iSt(a); if (st.drawQ) return; st.drawQ = requestAnimationFrame(function () { st.drawQ = 0; drawInd(a); }); }
+
+  function drawInd(a) {
+    var st = iSt(a), cv = $('#icv'); if (!cv || !st.run || !st.ser) return;
+    var cs = st.candles, n = cs.length, run = st.run, SR = st.ser, tf = iS(a).tf, cfg = run.cfg; if (!n) return;
+    if (!st.view) iViewReset(a);
+    var H = 530, g = setupCanvas(cv, H); if (!g) return;
+    var ctx = g.ctx, w = g.w, v = st.view;
+    var up = css('--up'), dn = css('--down'), ink = css('--ink'), mut = css('--muted'), ln = css('--line'), bg = css('--bg'), acc = css('--accent');
+    var padR = 62, pw = w - padR, step = pw / v.count, i0 = Math.max(0, Math.floor(v.start)), i1 = Math.min(n - 1, Math.ceil(v.start + v.count)), i;
+    var pT = 6, pH = 300, rT = pT + pH + 8, rH = 82, mT = rT + rH + 8, mH = 96;
+    function X(k) { return (k - v.start + 0.5) * step; }
+    /* escala de precio: velas, y las EMAs que no se alejan demasiado */
+    var lo = Infinity, hi = -Infinity;
+    for (i = i0; i <= i1; i++) { if (cs[i].l < lo) lo = cs[i].l; if (cs[i].h > hi) hi = cs[i].h; }
+    var r0 = hi - lo || 1;
+    ['e20', 'e50', 'e100', 'e200'].forEach(function (k) {
+      for (var q = i0; q <= i1; q++) { var x = SR[k][q]; if (isFinite(x) && x >= lo - 0.3 * r0 && x <= hi + 0.3 * r0) { if (x < lo) lo = x; if (x > hi) hi = x; } }
+    });
+    var trs = run.trades.slice(); if (run.open) trs.push(run.open);
+    var pend = run.status.pend;
+    function ext(t) { [t.stop, t.tp].forEach(function (y) { if (y < lo) lo = y; if (y > hi) hi = y; }); }
+    if (run.open) ext(run.open);
+    if (pend) ext(pend);
+    if (st.focus != null && trs[st.focus]) ext(trs[st.focus]);
+    var pv = (hi - lo) * 0.06 || 1; lo -= pv; hi += pv;
+    function Y(val) { return pT + (hi - val) / (hi - lo) * pH; }
+    ctx.font = '11px "JetBrains Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    /* cuadrículas y paneles */
+    [[pT, pH], [rT, rH], [mT, mH]].forEach(function (pn) { ctx.strokeStyle = ln; ctx.lineWidth = 1; ctx.strokeRect(0.5, pn[0] + 0.5, pw - 1, pn[1] - 1); });
+    ctx.fillStyle = mut;
+    for (i = 1; i < 5; i++) {
+      var yy = pT + pH * i / 5; ctx.strokeStyle = ln; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(pw, yy); ctx.stroke();
+      ctx.fillText(nf(hi - (hi - lo) * i / 5, 0), pw + 6, yy);
+    }
+    /* --- panel de precio --- */
+    ctx.save(); ctx.beginPath(); ctx.rect(0, pT, pw, pH); ctx.clip();
+    function box(t, k, isPend) {
+      var aI = isPend ? run.status.last : t.i0, bI = isPend ? aI + 4 : (t.open ? t.i1 + 3 : t.i1);
+      var xa = X(aI) - step / 2, xb = X(bI) + step / 2; if (xb - xa < step) xb = xa + step;
+      if (xb < 0 || xa > pw) return;
+      var yE = Y(isPend ? t.ref : t.entry), yS = Y(t.stop), yT = Y(t.tp), isF = !isPend && st.focus === k;
+      ctx.globalAlpha = isPend ? 0.1 : 0.15; ctx.fillStyle = dn; ctx.fillRect(xa, Math.min(yE, yS), xb - xa, Math.abs(yS - yE));
+      ctx.fillStyle = up; ctx.fillRect(xa, Math.min(yE, yT), xb - xa, Math.abs(yT - yE)); ctx.globalAlpha = 1;
+      ctx.lineWidth = isF ? 2 : 1; ctx.setLineDash(isPend ? [4, 3] : []);
+      ctx.strokeStyle = dn; ctx.beginPath(); ctx.moveTo(xa, yS); ctx.lineTo(xb, yS); ctx.stroke();
+      ctx.strokeStyle = up; ctx.beginPath(); ctx.moveTo(xa, yT); ctx.lineTo(xb, yT); ctx.stroke();
+      ctx.strokeStyle = mut; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(xa, yE); ctx.lineTo(xb, yE); ctx.stroke(); ctx.setLineDash([]);
+      if (isF) { ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.strokeRect(xa, Math.min(yT, yS), xb - xa, Math.abs(yT - yS)); }
+      var buy = t.dir === 1;
+      if (!isPend) {
+        var cx = X(aI), cc = cs[aI] || cs[n - 1], my = buy ? Y(cc.l) + 9 : Y(cc.h) - 9;
+        ctx.fillStyle = buy ? up : dn; ctx.beginPath();
+        if (buy) { ctx.moveTo(cx, my - 6); ctx.lineTo(cx - 5, my + 4); ctx.lineTo(cx + 5, my + 4); } else { ctx.moveTo(cx, my + 6); ctx.lineTo(cx - 5, my - 4); ctx.lineTo(cx + 5, my - 4); }
+        ctx.closePath(); ctx.fill();
+      }
+      var txt = isPend ? (buy ? 'SEÑAL: COMPRA' : 'SEÑAL: VENTA') : (t.open ? 'abierta ' : '') + (t.R > 0 ? '+' : '−') + nf(Math.abs(t.R), 1) + 'R';
+      var tw = ctx.measureText(txt).width + 10, tx2 = Math.min(Math.max(xb - tw, isPend ? 0 : xa), pw - tw), ty = isPend ? Y(t.tp) + (buy ? -11 : 11) : Y(t.exit);
+      ty = Math.max(pT + 9, Math.min(pT + pH - 9, ty));
+      ctx.fillStyle = isPend ? ink : (t.R > 0 ? up : dn); ctx.fillRect(tx2, ty - 8, tw, 16);
+      ctx.fillStyle = isPend ? bg : '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(txt, tx2 + 5, ty);
+    }
+    if (st.showTrades) { trs.forEach(function (t, k) { box(t, k, false); }); if (pend) box(pend, -1, true); }
+    var bw = Math.max(1, step * 0.7);
+    for (i = i0; i <= i1; i++) {
+      var cd = cs[i], x = X(i), col = cd.c >= cd.o ? up : dn;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, Y(cd.h)); ctx.lineTo(x, Y(cd.l)); ctx.stroke();
+      var ya = Y(Math.max(cd.o, cd.c)), yb = Y(Math.min(cd.o, cd.c)); ctx.fillRect(x - bw / 2, ya, bw, Math.max(1, yb - ya));
+    }
+    function line(arr, color, wd, mapY, a0, a1) {
+      ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.beginPath(); var on = false;
+      for (var k = Math.max(0, a0 - 1); k <= Math.min(n - 1, a1 + 1); k++) {
+        if (!isFinite(arr[k])) { on = false; continue; }
+        if (!on) { ctx.moveTo(X(k), mapY(arr[k])); on = true; } else ctx.lineTo(X(k), mapY(arr[k]));
+      }
+      ctx.stroke();
+    }
+    line(SR.e200, IEC.e200, 1.6, Y, i0, i1); line(SR.e100, IEC.e100, 1.4, Y, i0, i1); line(SR.e50, IEC.e50, 1.4, Y, i0, i1); line(SR.e20, IEC.e20, 1.4, Y, i0, i1);
+    ctx.restore();
+    /* --- RSI --- */
+    function RY(val) { return rT + (100 - val) / 100 * rH; }
+    ctx.save(); ctx.beginPath(); ctx.rect(0, rT, pw, rH); ctx.clip();
+    ctx.globalAlpha = 0.07; ctx.fillStyle = up; ctx.fillRect(0, RY(cfg.rsiBuy), pw, RY(0) - RY(cfg.rsiBuy));
+    if (cfg.dir !== 'long') { ctx.fillStyle = dn; ctx.fillRect(0, RY(100), pw, RY(cfg.rsiSell) - RY(100)); }
+    ctx.globalAlpha = 1; ctx.strokeStyle = ln;
+    [30, 70].forEach(function (lv) { ctx.beginPath(); ctx.moveTo(0, RY(lv)); ctx.lineTo(pw, RY(lv)); ctx.stroke(); });
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = up; ctx.beginPath(); ctx.moveTo(0, RY(cfg.rsiBuy)); ctx.lineTo(pw, RY(cfg.rsiBuy)); ctx.stroke();
+    if (cfg.dir !== 'long') { ctx.strokeStyle = dn; ctx.beginPath(); ctx.moveTo(0, RY(cfg.rsiSell)); ctx.lineTo(pw, RY(cfg.rsiSell)); ctx.stroke(); }
+    ctx.setLineDash([]); line(SR.rsi, '#8B5CF6', 1.5, RY, i0, i1); ctx.restore();
+    ctx.fillStyle = mut; ctx.textBaseline = 'middle';
+    ctx.fillStyle = up; ctx.fillText(String(cfg.rsiBuy), pw + 6, RY(cfg.rsiBuy));
+    if (cfg.dir !== 'long') { ctx.fillStyle = dn; ctx.fillText(String(cfg.rsiSell), pw + 6, RY(cfg.rsiSell)); }
+    ctx.fillStyle = mut; ctx.fillText('RSI ' + cfg.rsiLen, 6, rT + 9);
+    /* --- MACD --- */
+    var mx = 0;
+    for (i = i0; i <= i1; i++) [SR.macd[i], SR.sig[i], SR.hist[i]].forEach(function (z) { if (isFinite(z) && Math.abs(z) > mx) mx = Math.abs(z); });
+    mx = mx * 1.15 || 1;
+    function MY(val) { return mT + (mx - val) / (2 * mx) * mH; }
+    ctx.save(); ctx.beginPath(); ctx.rect(0, mT, pw, mH); ctx.clip();
+    ctx.strokeStyle = ln; ctx.beginPath(); ctx.moveTo(0, MY(0)); ctx.lineTo(pw, MY(0)); ctx.stroke();
+    ctx.globalAlpha = 0.75;
+    for (i = i0; i <= i1; i++) {
+      var hv = SR.hist[i]; if (!isFinite(hv)) continue;
+      ctx.fillStyle = hv >= 0 ? up : dn; ctx.fillRect(X(i) - bw / 2, Math.min(MY(hv), MY(0)), bw, Math.max(1, Math.abs(MY(hv) - MY(0))));
+    }
+    ctx.globalAlpha = 1; line(SR.macd, '#3B82F6', 1.5, MY, i0, i1); line(SR.sig, '#FB923C', 1.5, MY, i0, i1); ctx.restore();
+    ctx.fillStyle = mut; ctx.fillText('MACD ' + cfg.macdF + ' ' + cfg.macdS + ' ' + cfg.macdG, 6, mT + 9);
+    /* marca de entradas en RSI y MACD */
+    if (st.showTrades) trs.forEach(function (t) {
+      if (t.i0 < i0 || t.i0 > i1) return; ctx.strokeStyle = t.dir === 1 ? up : dn; ctx.globalAlpha = 0.5; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(X(t.i0), rT); ctx.lineTo(X(t.i0), mT + mH); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    });
+    if (st.cross != null && st.cross >= i0 && st.cross <= i1) {
+      ctx.strokeStyle = mut; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(st.cross), pT); ctx.lineTo(X(st.cross), mT + mH); ctx.stroke(); ctx.setLineDash([]);
+    }
+    /* etiquetas del eje derecho (precio) */
+    var last = cs[n - 1], tags = [{ y: Y(last.c), txt: nf(last.c, 2), bg: ink, fg: bg }];
+    [['e20', 20], ['e50', 50], ['e100', 100], ['e200', 200]].forEach(function (e) { var val = SR[e[0]][n - 1]; if (isFinite(val)) tags.push({ y: Y(val), txt: nf(val, 2), bg: IEC[e[0]], fg: '#fff' }); });
+    tags = tags.filter(function (t) { return t.y > pT - 6 && t.y < pT + pH + 6; }).sort(function (x, y) { return x.y - y.y; });
+    for (i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < 15) tags[i].y = tags[i - 1].y + 15;
+    tags.forEach(function (t) { ctx.fillStyle = t.bg; ctx.fillRect(pw + 1, t.y - 7, padR - 1, 14); ctx.fillStyle = t.fg; ctx.fillText(t.txt, pw + 4, t.y); });
+    var lr = SR.rsi[n - 1]; if (isFinite(lr)) { ctx.fillStyle = '#8B5CF6'; ctx.fillRect(pw + 1, RY(lr) - 7, padR - 1, 14); ctx.fillStyle = '#fff'; ctx.fillText(nf(lr, 1), pw + 4, RY(lr)); }
+    /* fechas */
+    ctx.fillStyle = mut; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+    for (i = 0; i <= 2; i++) { var ti = Math.round(i0 + (i1 - i0) * i / 2), tc = cs[ti]; ctx.fillText(tc && isFinite(tc.t) ? (tf === '4h' ? fax(tc.t, true) : fdu(tc.t)) : '#' + ti, Math.min(Math.max(X(ti), 34), pw - 34), H - 5); }
+    ctx.textAlign = 'left';
+    /* leyenda */
+    var li = st.cross != null ? st.cross : n - 1, lc = cs[li], lg = $('#ileg');
+    if (lg && lc) {
+      var chg = lc.c - lc.o;
+      lg.innerHTML = '<b>' + IND_ASSETS[a].name + ' · ' + (tf === '4h' ? '4H' : '1D') + '</b> ' + ftx(lc.t, tf) + ' <span>A ' + nf(lc.o, 2) + '</span> <span>M ' + nf(lc.h, 2) + '</span> <span>m ' + nf(lc.l, 2) + '</span> <span class="' + cls(chg) + '">C ' + nf(lc.c, 2) + '</span>' +
+        '<span class="brk"></span>' + [['e20', 20], ['e50', 50], ['e100', 100], ['e200', 200]].map(function (e) { return '<span style="color:' + IEC[e[0]] + '">EMA' + e[1] + ' ' + nf(SR[e[0]][li], 2) + '</span>'; }).join(' ') +
+        '<span class="brk"></span><span style="color:#8B5CF6">RSI ' + nf(SR.rsi[li], 1) + '</span> <span style="color:#3B82F6">MACD ' + nf(SR.macd[li], 2) + '</span> <span style="color:#FB923C">Señal ' + nf(SR.sig[li], 2) + '</span>';
+    }
+  }
+  function drawIndEq(a) {
+    var st = iSt(a), cv = $('#iecv'); if (!cv || !st.run) return;
+    drawEquity(cv, [{ data: st.run.bh, color: css('--muted'), dash: [4, 4], w: 1.4 }, { data: st.run.curve, color: css('--accent'), w: 2 }], { h: 180, split: st.run.cfg.oosPct > 0 ? st.run.split : null });
+  }
+
+  function iBind(a) {
+    var cv = $('#icv'); if (!cv) return;
+    var st = iSt(a), drag = null;
+    function setCross(e) {
+      var r = cv.getBoundingClientRect(), step = (r.width - 62) / st.view.count, idx = Math.round(st.view.start + (e.clientX - r.left) / step - 0.5);
+      st.cross = Math.max(0, Math.min(st.candles.length - 1, idx)); iSched(a);
+    }
+    cv.addEventListener('pointerdown', function (e) { try { cv.setPointerCapture(e.pointerId); } catch (er) { /* sin soporte */ } drag = { x: e.clientX, s: st.view.start, moved: false }; });
+    cv.addEventListener('pointermove', function (e) {
+      if (drag) { var dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; st.view.start = drag.s - dx / ((cv.clientWidth - 62) / st.view.count); iClamp(a); iSched(a); }
+      else if (e.pointerType === 'mouse') setCross(e);
+    });
+    cv.addEventListener('pointerup', function (e) { if (drag && !drag.moved) setCross(e); drag = null; });
+    cv.addEventListener('pointercancel', function () { drag = null; });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); iZoom(a, e.deltaY > 0 ? 1.15 : 0.87); }, { passive: false });
+  }
+
+  function iChk(ok, label, detail) { return gCheck(ok, label, detail); }
+  function iSignalHtml(a) {
+    var st = iSt(a), run = st.run, A = IND_ASSETS[a]; if (!run) return '';
+    var s = run.status, cfg = run.cfg, tf = iS(a).tf === '4h' ? '4H' : 'diaria', o = '<div class="card gsig"><span class="eyebrow">Ahora · última vela ' + tf + ' cerrada</span>';
+    if (run.open) {
+      var t = run.open, buy = t.dir === 1;
+      o += '<h3 style="margin-top:0">Hay una operación abierta: ' + (buy ? 'COMPRA' : 'VENTA') + '</h3><div class="stats">' + gst('Entrada', nf(t.entry, 2)) + gst('Resultado hoy', sgn(t.R, 2) + ' R · ' + usd(t.pnl), cls(t.R)) + gst('Stop', nf(t.stop, 2), 'down') + gst('Objetivo', nf(t.tp, 2), 'up') + '</div>' +
+        '<p class="muted" style="font-size:.86rem;margin:10px 0 0">Según las reglas sigue viva hasta tocar stop u objetivo' + (cfg.exitMacd ? ', o hasta que el MACD se dé vuelta' : '') + '. No muevas el stop en contra.</p>';
+    } else if (s.pend) {
+      var p = s.pend, bu = p.dir === 1;
+      o += '<div class="sigbadge ' + (bu ? 'buy' : 'sell') + '">' + (bu ? 'SEÑAL DE COMPRA' : 'SEÑAL DE VENTA') + '</div>' +
+        '<p class="muted" style="margin:8px 0 12px;font-size:.9rem">Se cumplieron las tres condiciones al cierre de la última vela. Se entra en la apertura de la siguiente.</p>' +
+        '<div class="stats">' + gst('Entrada (aprox.)', nf(p.ref, 2)) + gst('Stop', nf(p.stop, 2), 'down') + gst('Objetivo', nf(p.tp, 2), 'up') + gst('R:R', '1 : ' + nf(cfg.rr, 1)) +
+        gst('Arriesgás', usd(-p.riskAmt), 'down') + gst('Ganás si llega', usd(p.rewardAmt), 'up') + '</div>' +
+        '<p class="mono" style="margin:12px 0 0;font-size:.88rem">Tamaño: <b>' + nf(p.units, p.units < 10 ? 2 : 0) + ' ' + A.unit + '</b></p><p class="muted" style="font-size:.78rem;margin:2px 0 0">' + esc(A.unitTxt) + '</p>';
+    } else {
+      o += '<div class="sigbadge wait">SIN SEÑAL · ESPERAR</div>';
+    }
+    /* lista de condiciones, del lado que corresponde a la tendencia */
+    var side = (s.up && s.up.trend) ? 1 : ((s.dn && s.dn.trend) ? -1 : (cfg.dir === 'short' ? -1 : 1));
+    var cd = side === 1 ? s.up : s.dn, buyS = side === 1;
+    if (cd) {
+      var allowed = !(cfg.dir === 'short' && buyS) && !(cfg.dir === 'long' && !buyS);
+      var mn = Infinity, mxv = -Infinity, S = st.ser, c0 = run.status.last;
+      for (var j = Math.max(0, c0 - cfg.rsiWin + 1); j <= c0; j++) { if (isFinite(S.rsi[j])) { mn = Math.min(mn, S.rsi[j]); mxv = Math.max(mxv, S.rsi[j]); } }
+      var trTxt = cfg.trend === 'all' ? 'las cuatro EMAs (20, 50, 100 y 200)' : (cfg.trend === 'long' ? 'las EMAs 100 y 200' : 'la EMA 200');
+      o += '<p class="eyebrow" style="margin:14px 0 4px">Checklist ' + (buyS ? 'de compra' : 'de venta') + (allowed ? '' : ' (desactivada en tu selección)') + '</p><ul class="chks" style="margin-top:6px">' +
+        iChk(cd.trend, '1 · Tendencia: precio ' + (buyS ? 'por encima' : 'por debajo') + ' de ' + trTxt, 'Cierre ' + nf(s.close, 2) + ' · EMA200 ' + nf(s.e200, 2) + (cfg.trend !== 'ema200' ? ' · EMA100 ' + nf(s.e100, 2) : '')) +
+        iChk(cd.rsi, '2 · RSI ' + (buyS ? 'por debajo de ' + cfg.rsiBuy : 'por encima de ' + cfg.rsiSell) + (cfg.rsiWin > 1 ? ' en las últimas ' + cfg.rsiWin + ' velas' : ''), 'RSI ahora ' + nf(s.rsi, 1) + (cfg.rsiWin > 1 ? ' · ' + (buyS ? 'mínimo ' + nf(mn, 1) : 'máximo ' + nf(mxv, 1)) : '')) +
+        iChk(cd.macd, '3 · MACD ' + (buyS ? 'por arriba' : 'por debajo') + ' de su señal', 'MACD ' + nf(s.macd, 2) + ' · señal ' + nf(s.sig, 2)) + '</ul>';
+    }
+    o += '<div class="lvls"><span class="eyebrow">Medias ahora (para tus alertas)</span>' +
+      [['EMA 20', s.e20, IEC.e20], ['EMA 50', s.e50, IEC.e50], ['EMA 100', s.e100, IEC.e100], ['EMA 200', s.e200, IEC.e200]].map(function (e) { return '<div><span style="color:' + e[2] + '">' + e[0] + '</span><b class="mono">' + nf(e[1], 2) + '</b></div>'; }).join('') + '</div>';
+    return o + '</div>';
+  }
+
+  function iVerdict(a) {
+    var st = iSt(a), run = st.run, m = run.m, out = [], good = false;
+    if (m.n < 30) out.push('Hay solo ' + m.n + ' operaciones. Con tan poca muestra el resultado puede ser puro azar: no alcanza para decidir.');
+    else {
+      out.push('Rindió ' + sgn(run.ret, 1) + '% contra ' + sgn(run.hold, 1) + '% de comprar y mantener, y estuvo en el mercado el ' + nf(run.exposure, 0) + '% del tiempo.');
+      if (m.exp <= 0) out.push('La expectativa por operación es ' + sgn(m.exp, 2) + ' R: en estos datos no muestra ventaja.');
+      else out.push('La expectativa por operación es ' + sgn(m.exp, 2) + ' R.');
+      if (run.mOOS.n >= 8) { out.push('En el último tramo reservado (' + run.cfg.oosPct + '%) dio ' + sgn(run.mOOS.exp, 2) + ' R en ' + run.mOOS.n + ' operaciones' + (run.mOOS.exp > 0 && run.mIS.exp > 0 ? ': confirma lo anterior.' : (run.mIS.exp > 0 ? ': no lo confirma, señal de sobreajuste.' : '.'))); }
+      good = m.exp > 0.1 && (run.mOOS.n < 8 || run.mOOS.exp > 0);
+    }
+    if (run.cfg.dir === 'both' && run.mS.n >= 8 && run.mL.n >= 8 && run.mS.exp < run.mL.exp - 0.15) out.push('Las ventas rindieron peor que las compras (' + sgn(run.mS.exp, 2) + ' R contra ' + sgn(run.mL.exp, 2) + ' R). Probá "Solo compras".');
+    if (run.hold > run.ret + 5 && m.n >= 30) out.push('Ojo: comprar y mantener ganó más. La estrategia sirve si te deja operar con menos riesgo, no solo si gana.');
+    if (st.src === 'demo') out.push('Estos datos son ficticios: no dicen nada sobre el mercado real. Cambiá a "En vivo" para ver el resultado con historia real.');
+    return '<div class="callout ' + (m.n < 30 ? 'warn' : (good ? 'good' : 'bad')) + '"><b>Lectura honesta</b><ul style="margin:8px 0 0;padding-left:18px">' + out.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+  }
+
+  function vInd(a) {
+    var st = iSt(a), p = iS(a), A = IND_ASSETS[a], run = st.run, cfg = iCfg(a), ps = st.run ? st.run : null;
+    function seg(key, items, curv) { return '<div class="seg" style="grid-template-columns:repeat(' + items.length + ',1fr)">' + items.map(function (i) { return '<button data-a="' + key + '" data-v="' + i[0] + '" aria-pressed="' + (curv === i[0]) + '">' + i[1] + '</button>'; }).join('') + '</div>'; }
+    function num(id, label, val, step) { return '<div class="fld"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="number" inputmode="decimal" step="' + (step || 'any') + '" value="' + val + '"></div>'; }
+    function opt(val, label, curv) { return '<option value="' + val + '"' + (String(curv) === String(val) ? ' selected' : '') + '>' + label + '</option>'; }
+    var o = '<div class="card" style="margin-bottom:12px"><span class="eyebrow">La estrategia del video</span><ol class="steps" style="margin:6px 0 8px">' +
+      '<li><b>EMA · tendencia.</b> Precio por encima de las medias (20/50/100/200): tendencia alcista. Por debajo: bajista.</li>' +
+      '<li><b>RSI · fuerza.</b> Abajo de 40 es un retroceso “barato” dentro de la tendencia (arriba de 70 es “caro”).</li>' +
+      '<li><b>MACD · impulso.</b> La línea MACD por arriba de la línea de señal: el impulso acompaña.</li></ol>' +
+      '<p class="muted" style="font-size:.84rem;margin:0">El video lo muestra para comprar, en el gráfico diario (1D). Esta pantalla agrega lo que el video no dice: la versión para vender (en espejo: tendencia bajista, RSI sobre 60, MACD debajo de su señal), el stop, el objetivo y el tamaño según tu riesgo.</p></div>';
+    o += '<div class="card" style="margin-bottom:12px"><span class="eyebrow">Datos</span>' + seg('isrc', [['live', 'En vivo'], ['demo', 'Simulados'], ['csv', 'Mi CSV']], st.src) +
+      '<p class="mono muted" style="font-size:.76rem;margin:10px 0 0">' + (st.loading ? 'Cargando datos…' : esc(st.info || '')) + '</p>' +
+      '<div class="fld" style="margin-top:10px"><label>Gráfico</label>' + seg('itf', [['1d', '1D (como el video)'], ['4h', '4H']], p.tf) + '</div>' +
+      '<div class="fld" style="margin-top:10px"><label>Operar</label>' + seg('idir', [['both', 'Compra y venta'], ['long', 'Solo compra'], ['short', 'Solo venta']], p.dir) + '</div>' +
+      (st.src === 'live' ? '<div class="grid2" style="margin-top:10px"><div class="fld"><label for="i_sym">Instrumento</label><select id="i_sym">' + A.syms.map(function (s) { return opt(s[0], s[1], p.sym); }).join('') + '</select></div><button class="btn ghost sm" data-a="irefresh">Actualizar</button></div>' +
+        '<p class="muted" style="font-size:.78rem;margin:8px 0 0">Fuente: Yahoo Finance, con algunos minutos de demora. ' + (a === 'oro' ? 'Los futuros (GC=F) tienen un precio algo distinto al de OANDA que ves en TradingView.' : 'El índice ^NDX no se opera directo: en tu broker sería un CFD o un ETF (por ejemplo, QQQ).') + '</p>' : '') +
+      (st.src === 'csv' ? '<div class="fld" style="margin-top:10px"><label for="i_file">Archivo CSV con fecha, open, high, low y close</label><input id="i_file" type="file" accept=".csv,.txt,text/csv,text/plain"></div>' +
+        '<div class="fld"><label for="i_csv">O pegá el contenido</label><textarea id="i_csv" rows="3">' + esc(st.csvText) + '</textarea></div><button class="btn ghost sm" data-a="icsv">Usar estos datos</button>' + (st.csvErr ? '<div class="callout bad">' + esc(st.csvErr) + '</div>' : '') : '') + '</div>';
+    if (st.err) o += '<div class="callout warn">' + esc(st.err) + '</div>';
+    if (st.loading && !run) return o + '<div class="callout">Trayendo las velas…</div>';
+    if (!run) return o + '<div class="callout' + (st.note ? ' warn' : '') + '">' + esc(st.note || 'Cargá datos para ver el gráfico.') + '</div>';
+    if (st.partial) o += '<div class="callout">La vela actual todavía se está formando: las señales se calculan con la última vela cerrada.</div>';
+    o += iSignalHtml(a);
+    o += '<h2>Gráfico</h2><div class="gtools"><div></div><div class="zoom"><button class="btn ghost sm" data-a="izoom" data-f="1.3" aria-label="Alejar">−</button><button class="btn ghost sm" data-a="izoom" data-f="0.77" aria-label="Acercar">+</button><button class="btn ghost sm" data-a="iend">Hoy</button></div></div>' +
+      '<div class="gleg mono" id="ileg"></div><canvas class="cv gcv" id="icv" role="img" aria-label="Gráfico de velas con EMAs, RSI y MACD"></canvas>' +
+      '<p class="muted" style="font-size:.8rem;margin:6px 0 0"><span style="color:' + IEC.e20 + '">━</span> EMA 20 · <span style="color:' + IEC.e50 + '">━</span> 50 · <span style="color:' + IEC.e100 + '">━</span> 100 · <span style="color:' + IEC.e200 + '">━</span> 200. Abajo: RSI y MACD. Cajas: <span style="color:var(--down)">■</span> stop · <span style="color:var(--up)">■</span> objetivo. Arrastrá para moverte, tocá una vela para ver sus datos.</p>' +
+      '<label class="chkrow"><input type="checkbox" data-c="itr"' + (st.showTrades ? ' checked' : '') + '> Mostrar operaciones en el gráfico</label>';
+    var m = run.m, net = run.capital - cfg.capital;
+    o += '<h2>Qué hubiera pasado con estas reglas</h2>' + iVerdict(a);
+    if (m.n) {
+      function seg2(name, x) { return '<tr><td>' + name + '</td><td class="num">' + x.n + '</td><td class="num">' + (x.n ? nf(x.winRate, 0) + '%' : '–') + '</td><td class="num ' + cls(x.exp) + '">' + (x.n ? sgn(x.exp, 2) : '–') + '</td><td class="num ' + cls(x.totalR) + '">' + sgn(x.totalR, 1) + '</td></tr>'; }
+      o += '<div class="stats">' + gst('Operaciones', m.n) + gst('Aciertos', nf(m.winRate, 0) + '%') + gst('Expectativa', sgn(m.exp, 2) + ' R', cls(m.exp)) + gst('Total', sgn(m.totalR, 1) + ' R', cls(m.totalR)) +
+        gst('Capital', '$' + nf(run.capital, 0), cls(net)) + gst('Resultado', usd(net) + ' (' + sgn(run.ret, 1) + '%)', cls(net)) +
+        gst('Comprar y mantener', sgn(run.hold, 1) + '%', cls(run.hold)) + gst('Caída máxima', '−' + nf(run.dd, 1) + '%', 'down') + '</div>' +
+        '<h3>Capital operación a operación</h3><canvas class="cv" id="iecv" role="img" aria-label="Curva de capital"></canvas>' +
+        '<p class="muted" style="font-size:.8rem;margin:6px 0 0"><span style="color:var(--accent)">━</span> estrategia · <span style="color:var(--muted)">┅</span> comprar y mantener · línea amarilla: inicio del tramo reservado. Capital $' + nf(cfg.capital, 0) + ', riesgo ' + nf(cfg.riskPct, 1) + '% por operación, costo ' + nf(cfg.costPct, 3) + '%.</p>' +
+        '<h3>Compras, ventas y tramos</h3><div class="scroll"><table><thead><tr><th>Grupo</th><th class="num">Op.</th><th class="num">Acierto</th><th class="num">Exp. (R)</th><th class="num">Total R</th></tr></thead><tbody>' +
+        seg2('Compras', run.mL) + seg2('Ventas', run.mS) + seg2('Diseño (' + (100 - cfg.oosPct) + '%)', run.mIS) + (cfg.oosPct > 0 ? seg2('Reservado (' + cfg.oosPct + '%)', run.mOOS) : '') + seg2('Todo', m) + '</tbody></table></div>';
+    }
+    var rows = [], all = run.trades.slice().reverse();
+    if (run.open) rows.push({ t: run.open, k: run.trades.length });
+    all.forEach(function (t, i) { rows.push({ t: t, k: run.trades.length - 1 - i }); });
+    if (rows.length) {
+      o += '<h3>Operaciones</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Tipo</th><th class="num">Entrada</th><th class="num">Stop</th><th class="num">Objetivo</th><th class="num">R</th><th class="num">USD</th><th></th></tr></thead><tbody>' +
+        rows.slice(0, 20).map(function (r) {
+          var t = r.t; return '<tr><td>' + ftx(t.t0, p.tf) + '</td><td>' + (t.dir === 1 ? 'Compra' : 'Venta') + (t.open ? ' · abierta' : '') + '</td><td class="num">' + nf(t.entry, 2) + '</td><td class="num">' + nf(t.stop, 2) + '</td><td class="num">' + nf(t.tp, 2) + '</td><td class="num ' + cls(t.R) + '">' + sgn(t.R, 2) + '</td><td class="num ' + cls(t.pnl) + '">' + usd(t.pnl) + '</td><td><button class="btn ghost sm" data-a="ifocus" data-k="' + r.k + '">Ver</button></td></tr>';
+        }).join('') + '</tbody></table></div>' + (rows.length > 20 ? '<p class="muted" style="font-size:.8rem">Se muestran las últimas 20.</p>' : '');
+    }
+    o += '<h2>Ajustes</h2><details class="card"' + (st.optOpen ? ' open' : '') + ' data-d="iopt"><summary>Cambiar parámetros</summary><form class="form" onsubmit="return false" style="margin-top:12px">' +
+      '<div class="fld"><label>Versión de la regla del RSI</label>' + seg('ipreset', [['practica', 'Práctica (5 velas)'], ['video', 'Tal cual el video']], cfg.rsiWin === 1 ? 'video' : (cfg.rsiWin === 5 ? 'practica' : 'x')) + '</div>' +
+      '<p class="muted" style="font-size:.8rem;margin:-4px 0 4px">En el video el RSI debe estar bajo 40 en la misma vela en que el MACD ya está arriba. Eso pasa muy pocas veces; la versión práctica acepta que el RSI haya bajado de 40 en las últimas 5 velas.</p>' +
+      '<div class="fld"><label for="i_trend">Qué medias cuentan para la tendencia</label><select id="i_trend">' + opt('ema200', 'Precio sobre la EMA 200', cfg.trend) + opt('long', 'Sobre las EMAs 100 y 200', cfg.trend) + opt('all', 'Sobre las cuatro (20/50/100/200)', cfg.trend) + '</select></div>' +
+      '<div class="grid2">' + num('i_rwin', 'RSI bajo el umbral en las últimas N velas', cfg.rsiWin, '1') + num('i_rlen', 'Período del RSI', cfg.rsiLen, '1') + '</div>' +
+      '<div class="grid2">' + num('i_rbuy', 'Umbral de compra (RSI menor a)', cfg.rsiBuy, '1') + num('i_rsell', 'Umbral de venta (RSI mayor a)', cfg.rsiSell, '1') + '</div>' +
+      '<div class="grid2">' + num('i_mf', 'MACD rápida', cfg.macdF, '1') + num('i_ms', 'MACD lenta', cfg.macdS, '1') + '</div>' + num('i_mg', 'MACD señal', cfg.macdG, '1') +
+      '<div class="grid2">' + num('i_swing', 'Velas para el stop', cfg.swing, '1') + num('i_buf', 'Margen del stop (× ATR)', cfg.buf, '0.05') + '</div>' +
+      '<div class="grid2">' + num('i_max', 'Stop máximo (× ATR)', cfg.maxStopAtr, '0.5') + num('i_rr', 'Objetivo (R:R)', cfg.rr, '0.1') + '</div>' +
+      '<div class="grid2">' + num('i_bars', 'Máx. velas abierta', cfg.maxBars, '1') + '<div class="fld"><label for="i_xm">Salir si el MACD se da vuelta</label><select id="i_xm">' + opt('0', 'No', cfg.exitMacd ? '1' : '0') + opt('1', 'Sí', cfg.exitMacd ? '1' : '0') + '</select></div></div>' +
+      '<div class="grid2">' + num('i_risk', 'Riesgo por operación (%)', cfg.riskPct, '0.1') + num('i_cap', 'Capital (USD)', cfg.capital, '100') + '</div>' +
+      '<div class="grid2">' + num('i_cost', 'Costo por operación (%)', cfg.costPct, '0.005') + num('i_oos', 'Reservar el último tramo (%)', cfg.oosPct, '5') + '</div>' +
+      '<button class="btn" data-a="iapply">Aplicar</button><button class="btn ghost" data-a="ireset" style="margin-top:8px">Volver a los valores originales</button></form></details>' +
+      '<p class="disc">Material educativo. Una señal no es una recomendación ni una promesa de ganancia. El video no muestra resultados: antes de usar dinero real probá esta regla en demo. Evitá operar antes de datos importantes de EE.UU. (inflación, empleo, Fed).</p>';
+    return o;
+  }
+  function mInd(a) {
+    var st = iSt(a);
+    if (!st.raw && !st.loading) iLoad(a);
+    drawFn = function () { drawInd(a); drawIndEq(a); };
+    iBind(a); drawFn();
+  }
+  function iReadCfg() {
+    function val(id, d) { var el = $('#' + id); var x = el ? parseFloat(el.value) : NaN; return isFinite(x) ? x : d; }
+    var a = iA(), c = iCfg(a), xm = $('#i_xm'), tr = $('#i_trend');
+    var n = { trend: tr ? tr.value : c.trend, rsiWin: Math.round(val('i_rwin', c.rsiWin)), rsiLen: Math.round(val('i_rlen', c.rsiLen)), rsiBuy: val('i_rbuy', c.rsiBuy), rsiSell: val('i_rsell', c.rsiSell),
+      macdF: Math.round(val('i_mf', c.macdF)), macdS: Math.round(val('i_ms', c.macdS)), macdG: Math.round(val('i_mg', c.macdG)), swing: Math.round(val('i_swing', c.swing)), buf: val('i_buf', c.buf),
+      maxStopAtr: val('i_max', c.maxStopAtr), rr: val('i_rr', c.rr), maxBars: Math.round(val('i_bars', c.maxBars)), exitMacd: xm ? xm.value === '1' : c.exitMacd,
+      riskPct: val('i_risk', c.riskPct), capital: val('i_cap', c.capital), costPct: val('i_cost', c.costPct), oosPct: val('i_oos', c.oosPct) };
+    if (n.rsiWin < 1 || n.rsiWin > 30 || n.rsiLen < 2 || n.rsiBuy <= 0 || n.rsiBuy >= 50 || n.rsiSell <= 50 || n.rsiSell >= 100 || n.macdF < 2 || n.macdS <= n.macdF || n.macdG < 2 || n.swing < 2 || n.buf < 0 ||
+      n.maxStopAtr <= 0 || n.rr <= 0 || n.maxBars < 2 || n.riskPct <= 0 || n.riskPct > 10 || n.capital <= 0 || n.costPct < 0 || n.oosPct < 0 || n.oosPct > 60) return null;
+    return n;
+  }
+
   /* ---------- Diario ---------- */
   function journalStats() {
     var tr = S.journal.map(function (j) { return { R: j.R }; });
@@ -1079,6 +1478,31 @@
       catch (e) { gold.csvErr = e.message; gold.raw = null; gold.run = null; }
       render();
     },
+    isrc: function (t) { var a = iA(), st = iSt(a); st.src = t.dataset.v; if (st.src !== 'csv') st.raw = null; iLoad(a); render(); },
+    itf: function (t) { var a = iA(), st = iSt(a); iS(a).tf = t.dataset.v; save(); if (st.src !== 'csv') st.raw = null; iLoad(a); render(); },
+    idir: function (t) { var a = iA(), st = iSt(a); iS(a).dir = t.dataset.v; save(); st.view = null; st.focus = null; iCompute(a); render(); },
+    izoom: function (t) { iZoom(iA(), parseFloat(t.dataset.f)); },
+    iend: function () { var a = iA(), st = iSt(a); st.cross = null; st.focus = null; iViewReset(a); iSched(a); },
+    irefresh: function () { var a = iA(); iSt(a).raw = null; iFetch(a); render(); },
+    ifocus: function (t) {
+      var a = iA(), st = iSt(a), run = st.run; if (!run) return;
+      var trs = run.trades.slice(); if (run.open) trs.push(run.open);
+      var k = +t.dataset.k, tr = trs[k]; if (!tr) return;
+      st.focus = k; iViewReset(a, tr.i0); st.cross = null; iSched(a); var cv = $('#icv'); if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    },
+    ipreset: function (t) { var a = iA(), st = iSt(a), c = iS(a); c.cfg = Object.assign({}, c.cfg, { rsiWin: t.dataset.v === 'video' ? 1 : 5 }); save(); st.optOpen = true; st.view = null; iCompute(a); render(); },
+    iapply: function () {
+      var a = iA(), st = iSt(a), n = iReadCfg();
+      if (!n) { var f = $('details[data-d="iopt"] form'); if (f) { var old = $('.callout', f); if (old) old.remove(); var d = document.createElement('div'); d.className = 'callout warn'; d.setAttribute('role', 'alert'); d.textContent = 'Revisá los valores: el RSI de compra debe ser menor a 50 y el de venta mayor a 50, la MACD lenta mayor que la rápida y el riesgo estar entre 0 y 10%.'; f.insertBefore(d, f.firstChild); } return; }
+      iS(a).cfg = n; save(); st.optOpen = true; st.view = null; st.focus = null; iCompute(a); render();
+    },
+    ireset: function () { var a = iA(), st = iSt(a); iS(a).cfg = {}; save(); st.optOpen = true; st.view = null; iCompute(a); render(); },
+    icsv: function () {
+      var a = iA(), st = iSt(a), ta = $('#i_csv'); if (ta) st.csvText = ta.value; st.csvErr = ''; st.csvInfo = '';
+      try { st.csvRaw = E.parseCSV(st.csvText); st.csvInfo = 'Archivo propio: ' + st.csvRaw.length + ' velas.'; iLoad(a); }
+      catch (e) { st.csvErr = e.message; st.csvRaw = null; st.raw = null; st.run = null; st.candles = []; }
+      render();
+    },
     btrun: function () { readBt(); btRun(); },
     btcsv: function () {
       readBt(); bt.err = ''; bt.csvInfo = '';
@@ -1141,6 +1565,14 @@
       fg.onerror = function () { gold.csvErr = 'No pude leer el archivo.'; render(); };
       fg.readAsText(t.files[0]);
     }
+    else if (t.id === 'i_sym') { var ia = iA(); iS(ia).sym = t.value; save(); iSt(ia).raw = null; iFetch(ia); render(); }
+    else if (t.dataset && t.dataset.c === 'itr') { iSt(iA()).showTrades = t.checked; iSched(iA()); }
+    else if (t.id === 'i_file' && t.files && t.files[0]) {
+      var fi = new FileReader();
+      fi.onload = function () { iSt(iA()).csvText = String(fi.result || ''); actions.icsv(); };
+      fi.onerror = function () { iSt(iA()).csvErr = 'No pude leer el archivo.'; render(); };
+      fi.readAsText(t.files[0]);
+    }
     else if (t.id === 'b_strat') { readBt(); var s = BT_STRATS[bt.strategy]; bt.p1 = s.d1; bt.p2 = s.d2; render(); }
     else if (t.id === 'b_src') { readBt(); bt.err = ''; render(); }
     else if (t.id === 'b_file' && t.files && t.files[0]) {
@@ -1154,7 +1586,7 @@
     var t = e.target;
     if (t.dataset && t.dataset.plan) { S.plan[t.dataset.plan] = t.value; save(); }
   });
-  document.addEventListener('toggle', function (e) { if (e.target && e.target.dataset && e.target.dataset.d === 'opt') gold.optOpen = e.target.open; }, true);
+  document.addEventListener('toggle', function (e) { if (e.target && e.target.dataset && e.target.dataset.d === 'opt') gold.optOpen = e.target.open; if (e.target && e.target.dataset && e.target.dataset.d === 'iopt') iSt(iA()).optOpen = e.target.open; }, true);
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; if (cur.name === 'mas') render(); });
   function redraw() { if (drawFn) drawFn(); }

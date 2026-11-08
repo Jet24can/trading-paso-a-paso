@@ -1,5 +1,5 @@
 /* Service worker: guarda la app para que abra sin conexión. Al publicar cambios, subí el número de versión. */
-const VERSION = 'tpp-v2';
+const VERSION = 'tpp-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'engine.js', 'content.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

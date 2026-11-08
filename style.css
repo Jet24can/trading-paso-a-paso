@@ -281,3 +281,5 @@ canvas.gcv { touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-
 .chkrow input { width: 20px; height: 20px; accent-color: var(--accent); }
 details.card summary { cursor: pointer; font-weight: 700; min-height: 28px; }
 ol.steps { padding-left: 20px; margin: 12px 0; display: grid; gap: 8px; font-size: .92rem; }
+
+.gleg .brk { flex-basis: 100%; height: 0; }
