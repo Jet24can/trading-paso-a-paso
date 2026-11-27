@@ -1,3 +1,11 @@
+# Versión 4 · Jugá y aprendé
+
+Novedad: botón **Jugá y aprendé** en Inicio y en Practicar, con 3 juegos (quiz relámpago, ¿compra, venta o esperás? y cazador de fractales), XP, niveles, racha diaria e insignias. No cambia la API.
+
+Para actualizar: copiá TODOS los archivos de esta carpeta (incluida `api`) al repo, subilos a GitHub con "Upload files", esperá a que Vercel termine y abrí/cerrá la app dos veces.
+
+---
+
 # Trading Paso a Paso (v3)
 
 Novedades:

@@ -283,3 +283,28 @@ details.card summary { cursor: pointer; font-weight: 700; min-height: 28px; }
 ol.steps { padding-left: 20px; margin: 12px 0; display: grid; gap: 8px; font-size: .92rem; }
 
 .gleg .brk { flex-basis: 100%; height: 0; }
+
+/* ---------- Jugá y aprendé ---------- */
+.btn.gamebtn { display: grid; gap: 2px; text-align: left; justify-items: start; margin: 14px 0 4px; padding: 14px 16px; text-decoration: none; }
+.btn.gamebtn span { font-family: var(--font-display); font-size: 1.12rem; }
+.btn.gamebtn small { font-weight: 500; opacity: .9; font-size: .82rem; }
+.xpcard { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.xptop { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.xpn { font-size: 1.05rem; font-weight: 600; color: var(--accent); }
+.mission { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; background: var(--surface); font-size: .92rem; }
+.mission.done { border-style: solid; border-color: var(--up); }
+.mission .chip { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: var(--surface-2); font-weight: 700; }
+.mission.done .chip { background: var(--up); color: #fff; }
+.mission .rach { margin-left: auto; font-size: .8rem; color: var(--muted); }
+.gcard small { color: var(--accent); font-size: .78rem; margin-top: 4px; }
+.badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bd { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; opacity: .6; }
+.bd.on { opacity: 1; border-color: var(--warn); }
+.bd .st { font-size: 1.1rem; color: var(--warn); }
+.bd small { color: var(--muted); font-size: .78rem; line-height: 1.3; }
+.gbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: .85rem; }
+.hearts .hrt { color: var(--down); font-size: 1.15rem; margin-left: 2px; }
+.hearts .hrt.off { color: var(--line); }
+.streak { margin: 0 0 8px; font-weight: 700; color: var(--warn); font-size: .9rem; }
+.lg.a { color: var(--accent); }
+.lg.w { color: var(--warn); }

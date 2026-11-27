@@ -130,6 +130,16 @@
       });
       ctx.stroke();
     }
+    if (o.ema2) {
+      ctx.strokeStyle = css('--warn'); ctx.lineWidth = 1.8; ctx.beginPath();
+      var st2 = false;
+      o.ema2.forEach(function (val, i) {
+        if (!isFinite(val)) return;
+        var x = (i + 0.5) * step, yy = Y(val);
+        if (!st2) { ctx.moveTo(x, yy); st2 = true; } else ctx.lineTo(x, yy);
+      });
+      ctx.stroke();
+    }
     (o.lines || []).forEach(function (l) {
       ctx.strokeStyle = l.color; ctx.fillStyle = l.color; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.moveTo(0, Y(l.y)); ctx.lineTo(pw, Y(l.y)); ctx.stroke(); ctx.setLineDash([]);
@@ -233,6 +243,7 @@
       '<p class="muted mono" style="font-size:.82rem">' + done + ' de ' + total + ' lecciones · ' + pct + '%</p>' +
       (next ? '<a class="btn" href="#leccion-' + next.id + '">' + (done ? 'Continuar: ' : 'Empezar: ') + esc(next.title) + '</a>' :
         '<p class="ok-note">Ya pasaste por todas las lecciones. Seguí practicando en demo.</p>') + '</section>' +
+      '<a class="btn gamebtn" href="#juego"><span>Jugá y aprendé</span><small>Quiz, gráficos y fractales con puntos y rachas</small></a>' +
       '<h2>Tres niveles</h2><div class="levels">' + C.levels.map(levelCard).join('') + '</div>' +
       '<h2>Para practicar</h2><div class="tools">' +
       '<a class="tool" href="#oro"><b>Oro swing</b><span>Gráfico con EMAs, señales, stop y objetivo.</span></a>' +
@@ -327,7 +338,8 @@
   /* ---------- Practicar ---------- */
   function vPracticar() {
     return '<div class="stack">' +
-      [['oro', 'Oro swing con gráfico', 'Tu estrategia con EMA 20/50: velas 1D y 4H, cuándo comprar o vender, stop, objetivo y resultado.'],
+      [['juego', 'Jugá y aprendé', 'Juegos cortos con puntos, niveles y racha: quiz, compra/venta/esperar sobre gráficos y cazador de fractales.'],
+       ['oro', 'Oro swing con gráfico', 'Tu estrategia con EMA 20/50: velas 1D y 4H, cuándo comprar o vender, stop, objetivo y resultado.'],
        ['oroind', 'Oro con EMA, RSI y MACD', 'La estrategia del video de los 3 indicadores, con compra y venta, gráfico, stop y objetivo.'],
        ['nasdaq', 'Nasdaq con EMA, RSI y MACD', 'La misma estrategia aplicada al Nasdaq 100, con gráfico diario o de 4 horas.'],
        ['simulador', 'Simulador de trading', 'Velas simuladas: abrí compras y ventas con stop y objetivo, y mirá cómo se resuelven.'],
@@ -1593,6 +1605,343 @@
   window.addEventListener('resize', redraw);
   try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw); } catch (e) { /* sin soporte */ }
   try { new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) { /* sin soporte */ }
+
+  /* ---------- Jugá y aprendé ---------- */
+  var G = { cur: '', fresh: [] };
+  var LV_NAMES = ['Aprendiz', 'Observador', 'Analista', 'Estratega', 'Trader paciente', 'Maestro del gráfico'];
+  var BADGES = [
+    { id: 'first', t: 'Primera partida', d: 'Terminá tu primer juego.' },
+    { id: 'streak3', t: 'Racha de 3 días', d: 'Jugá 3 días seguidos.' },
+    { id: 'lvl2', t: 'Nivel 2', d: 'Juntá 100 XP.' },
+    { id: 'lvl4', t: 'Nivel 4', d: 'Juntá 300 XP.' },
+    { id: 'quizperf', t: 'Quiz perfecto', d: '10 de 10 en el quiz.' },
+    { id: 'hawk', t: 'Ojo de halcón', d: 'Encontrá todos los fractales sin errores.' },
+    { id: 'patient', t: 'Paciente', d: 'Esperá a tiempo 3 veces en el duelo.' },
+    { id: 'method', t: 'Con la tendencia', d: 'Seguí el método 10 veces en el duelo.' }
+  ];
+  function gs() {
+    var g = S.game;
+    if (!g || typeof g !== 'object') g = S.game = {};
+    g.xp = g.xp || 0; g.streak = g.streak || 0; g.last = g.last || ''; g.best = g.best || {}; g.badges = g.badges || {};
+    g.played = g.played || 0; g.waits = g.waits || 0; g.method = g.method || 0;
+    return g;
+  }
+  function dayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function streakNow() {
+    var g = gs(), y = new Date(); y.setDate(y.getDate() - 1);
+    return (g.last === dayStr() || g.last === dayStr(y)) ? g.streak : 0;
+  }
+  function touchDay() {
+    var g = gs(), t = dayStr(), y = new Date();
+    if (g.last === t) return;
+    y.setDate(y.getDate() - 1);
+    g.streak = g.last === dayStr(y) ? g.streak + 1 : 1; g.last = t;
+  }
+  function checkBadges() {
+    var g = gs();
+    function got(id, cond) { if (cond && !g.badges[id]) { g.badges[id] = dayStr(); G.fresh.push(id); } }
+    got('first', g.played >= 1); got('streak3', g.streak >= 3); got('lvl2', g.xp >= 100); got('lvl4', g.xp >= 300);
+    got('quizperf', !!g.perfectQuiz); got('hawk', !!g.hawk); got('patient', g.waits >= 3); got('method', g.method >= 10);
+  }
+  function award(n) { var g = gs(); touchDay(); g.xp += n; checkBadges(); save(); return n; }
+  function finished(game, score) {
+    var g = gs(); g.played++;
+    if (g.best[game] == null || score > g.best[game]) g.best[game] = score;
+    touchDay(); checkBadges(); save();
+  }
+  function freshHtml() {
+    if (!G.fresh.length) return '';
+    var h = G.fresh.map(function (id) { return BADGES.filter(function (b) { return b.id === id; })[0]; }).filter(Boolean)
+      .map(function (b) { return '<div class="callout" role="status"><b>★ Insignia nueva: ' + esc(b.t) + '.</b> ' + esc(b.d) + '</div>'; }).join('');
+    return h;
+  }
+
+  /* --- preguntas extra (indicadores, fractales, sesiones y riesgo) --- */
+  var EXTRA_Q = [
+    { q: '¿Qué es un fractal de Bill Williams?', o: ['Una vela cuyo máximo (o mínimo) supera al de las 2 velas anteriores y las 2 siguientes', 'Un cruce de dos medias móviles', 'Una zona donde el RSI pasa de 70', 'Un tipo de vela con mecha larga'], a: 0, why: 'Son 5 velas: la del medio marca un techo o un piso local. Con flecha arriba el techo, con flecha abajo el piso.' },
+    { q: '¿Cuándo queda confirmado un fractal?', o: ['En la misma vela', 'Cuando pasan 2 velas más', 'Al cierre del día siguiente', 'Nunca, siempre se repinta'], a: 1, why: 'Hay que esperar las 2 velas de la derecha. Por eso el fractal llega tarde: avisa un techo o piso que ya pasó.' },
+    { q: 'Los fractales, ¿predicen hacia dónde va el precio?', o: ['Sí, si la flecha es verde', 'Sí, en el oro siempre', 'No: marcan techos y pisos ya formados, sirven para ubicar soportes y resistencias', 'Solo en gráficos de 1 minuto'], a: 2, why: 'Como dice el video: marcan los máximos y mínimos, no predicen. Son una herramienta para ubicar niveles.' },
+    { q: 'En una compra, ¿dónde se podría poner el stop usando fractales?', o: ['Justo arriba del último fractal de techo', 'Un poco debajo del último fractal de piso', 'Bien lejos, a 10 veces el ATR', 'No hace falta stop'], a: 1, why: 'Si el precio pierde el último piso, la idea de la compra falló. El stop va un poco más abajo, con margen.' },
+    { q: '¿En qué se diferencia una EMA de una media simple (SMA)?', o: ['La EMA le da más peso a los precios recientes', 'La EMA usa solo máximos', 'La EMA no tiene período', 'Son idénticas'], a: 0, why: 'La EMA reacciona más rápido porque pondera más lo último. Por eso se usa para seguir tendencias.' },
+    { q: 'El RSI está en 28. ¿Qué significa?', o: ['Que va a subir seguro', 'Que cayó mucho y rápido (sobreventa), pero puede seguir cayendo', 'Que hay que vender ya', 'Que el volumen es bajo'], a: 1, why: 'Sobreventa no es señal de compra por sí sola. En tendencias bajistas fuertes el RSI puede quedarse bajo mucho tiempo.' },
+    { q: 'La línea MACD cruza hacia arriba a su línea de señal. ¿Qué indica?', o: ['Que el impulso (momentum) se vuelve alcista', 'Que el precio llegó al máximo', 'Que hay que cerrar todo', 'Nada, es ruido siempre'], a: 0, why: 'Es un cambio de impulso. Funciona mejor como confirmación junto con la tendencia.' },
+    { q: 'La estrategia de los 3 indicadores compra cuando: precio sobre las EMAs, RSI bajo (menos de 40) y MACD sobre su señal. ¿Qué busca?', o: ['Comprar un retroceso dentro de una tendencia alcista', 'Comprar un máximo histórico', 'Vender en tendencia bajista', 'Operar solo en lateral'], a: 0, why: 'La EMA marca la tendencia, el RSI bajo indica que hubo un retroceso y el MACD confirma que el impulso vuelve a favor.' },
+    { q: 'El oro (futuros) abre su día a las 18:00 de Nueva York. ¿Qué sesión empieza ahí?', o: ['Londres', 'Nueva York', 'Asia', 'Ninguna'], a: 2, why: 'Asia abre a las 18:00 NY, Londres a la 01:00 y Nueva York a las 08:00 (hora de Nueva York).' },
+    { q: 'Si dividís el día de 18:00 NY en velas de 7 horas, ¿qué sesiones quedan?', o: ['18-01 Asia, 01-08 Londres, 08-15 Nueva York', 'Todas iguales sin relación con sesiones', '18-24, 00-06, 06-12', 'Solo Nueva York'], a: 0, why: 'Tres velas de 7 h cubren 21 horas y coinciden con las tres sesiones. Después queda un tramo corto hasta el cierre.' },
+    { q: '¿La temporalidad de 7H es mágica, como dice el video?', o: ['Sí, es la única que funciona', 'No: su ventaja, si existe, es alinear las velas con las sesiones, y hay que probarlo con datos', 'Sí, porque 7 es un número de Fibonacci', 'No existe en ninguna plataforma'], a: 1, why: 'El mismo efecto se logra con velas de 1H marcando las sesiones. Cualquier regla se prueba con backtest antes de creerla.' },
+    { q: 'Capital 10.000, riesgo 1% y stop a 20 dólares de distancia. ¿Cuántas unidades comprás?', o: ['5', '50', '500', '0,5'], a: 0, why: 'Riesgo = 1% de 10.000 = 100. Unidades = 100 / 20 = 5. Si el stop se toca, perdés 100.' },
+    { q: 'Con objetivo 2R y stop 1R, y acertando solo el 40%, ¿la expectativa es positiva?', o: ['No, hay que acertar más del 50%', 'Sí: 0,4 × 2 − 0,6 × 1 = +0,2 R por operación', 'Es exactamente cero', 'Depende del color de la vela'], a: 1, why: 'Lo que importa es la expectativa: cuánto ganás en promedio por cada R arriesgado, no el porcentaje de aciertos solo.' },
+    { q: 'Hiciste un backtest con 12 operaciones y dio muy bien. ¿Qué conclusión es honesta?', o: ['La estrategia funciona', 'Son muy pocas operaciones: no alcanza para concluir', 'Hay que subir el riesgo', 'Hay que operar con dinero real ya'], a: 1, why: 'Con pocas operaciones la suerte pesa demasiado. Se necesitan decenas o cientos, y un tramo out-of-sample.' },
+    { q: '¿Qué es el tramo out-of-sample?', o: ['Datos que no usaste para ajustar la estrategia, reservados para probarla', 'Operaciones perdedoras', 'El período de calentamiento de los indicadores', 'Una comisión del bróker'], a: 0, why: 'Si ajustás y probás sobre los mismos datos, te engañás. El tramo reservado muestra si la regla aguanta algo nuevo.' },
+    { q: '¿Qué mide el ATR?', o: ['La dirección de la tendencia', 'El rango promedio de las velas (la volatilidad)', 'El volumen', 'La diferencia entre dos EMAs'], a: 1, why: 'Sirve para poner el stop según cuánto se mueve el activo: más volatilidad, stop más amplio y menos unidades.' },
+    { q: 'La operación va en contra tuya y el stop está cerca. ¿Qué hacés?', o: ['Lo alejo para que no me saque', 'Lo dejo donde lo definí antes de entrar', 'Lo saco y opero sin stop', 'Duplico la posición'], a: 1, why: 'El stop se define antes de entrar y no se mueve en contra. Moverlo convierte una pérdida chica en una grande.' }
+  ];
+
+  /* --- Quiz relámpago --- */
+  function qStart() {
+    var pool = [];
+    C.lessons.forEach(function (l) { l.quiz.forEach(function (q) { pool.push(q); }); });
+    var a = shuffled(EXTRA_Q).slice(0, 5), b = shuffled(pool).slice(0, 5);
+    G.q = {
+      qs: shuffled(a.concat(b)).map(function (q) { return { q: q.q, why: q.why, a: q.a, opts: shuffled(q.o.map(function (t, i) { return { t: t, i: i }; })) }; }),
+      i: 0, lives: 3, ok: 0, streak: 0, xp: 0, picked: null, over: false
+    };
+    G.fresh = [];
+  }
+  function vQuiz() {
+    var Q = G.q, n = Q.qs.length;
+    if (Q.over) {
+      var perfect = Q.ok === n;
+      return '<div class="card"><span class="eyebrow">Quiz terminado</span><h1>' + Q.ok + ' de ' + n + '</h1>' +
+        '<p class="muted">' + (Q.lives <= 0 ? 'Te quedaste sin vidas, pero repasar es parte del juego.' : (perfect ? 'Perfecto. Sin errores.' : 'Buen trabajo.')) + '</p>' +
+        '<p class="mono" style="font-size:.9rem">+' + Q.xp + ' XP en esta partida</p></div>' + freshHtml() +
+        '<div class="stack" style="margin-top:14px"><button class="btn" data-a="jrestart">Jugar otro quiz</button><a class="btn ghost" href="#juego">Volver a Jugá y aprendé</a></div>';
+    }
+    var it = Q.qs[Q.i], hearts = '';
+    for (var h = 0; h < 3; h++) hearts += '<span class="' + (h < Q.lives ? 'hrt' : 'hrt off') + '">♥</span>';
+    return '<div class="gbar"><span class="mono">Pregunta ' + (Q.i + 1) + ' de ' + n + '</span><span class="hearts" aria-label="Vidas: ' + Q.lives + '">' + hearts + '</span></div>' +
+      '<div class="bar prog" style="margin-bottom:14px"><i style="width:' + (Q.i / n * 100) + '%"></i></div>' +
+      (Q.streak >= 2 ? '<p class="streak">Racha de ' + Q.streak + ' aciertos</p>' : '') +
+      '<div class="q"><div class="qt">' + esc(it.q) + '</div>' +
+      it.opts.map(function (o) {
+        var c = '';
+        if (Q.picked != null) { if (o.i === it.a) c = ' ok'; else if (o.i === Q.picked) c = ' bad'; }
+        return '<button class="opt' + c + '" data-a="jqans" data-o="' + o.i + '"' + (Q.picked != null ? ' disabled' : '') + '>' + esc(o.t) + '</button>';
+      }).join('') +
+      (Q.picked != null ? '<p class="why">' + (Q.picked === it.a ? '<b>Correcto.</b> ' : '<b>No era esa.</b> ') + esc(it.why) + '</p>' : '') + '</div>' +
+      (Q.picked != null ? '<button class="btn" data-a="jqnext">' + (Q.i === n - 1 || Q.lives <= 0 ? 'Ver resultado' : 'Siguiente') + '</button>' : '');
+  }
+
+  /* --- Duelo del gráfico: ¿compra, venta o esperás? --- */
+  var DUEL_N = 8, TREND_TXT = { up: 'alcista', down: 'bajista', flat: 'sin tendencia clara' };
+  function dStart() {
+    var seed = Math.floor(Math.random() * 1e6) + 1;
+    G.d = { n: DUEL_N, i: 0, seed: seed, round: E.duelRound(seed), pick: null, out: null, total: 0, okN: 0, xp: 0, over: false };
+    G.fresh = [];
+  }
+  function dReveal(d) {
+    var r = d.round, o = d.out, ok = E.duelProcessOk(r, d.pick), t = TREND_TXT[r.trend];
+    var res;
+    if (d.pick === 'wait') res = 'Esperaste: resultado 0 R. ';
+    else {
+      var lado = d.pick === 'buy' ? 'compra' : 'venta';
+      res = o.result === 'tp' ? 'Tu ' + lado + ' llegó al objetivo: <b class="up">+2 R</b>. '
+        : (o.result === 'stop' ? 'Tu ' + lado + ' tocó el stop: <b class="down">−1 R</b>. ' : 'Tu ' + lado + ' no tocó ni stop ni objetivo en 15 velas: <b class="' + cls(o.r) + '">' + sgn(o.r, 2) + ' R</b>. ');
+    }
+    var why;
+    if (ok) why = d.pick === 'wait'
+      ? 'Las EMAs estaban pegadas o sin rumbo (' + t + '). Esperar también es una decisión, y a veces la mejor. <b>+10 XP</b>.'
+      : 'Operaste a favor de la tendencia ' + t + ' (EMA 20 y EMA 50 en la misma dirección que tu operación). Seguiste el método. <b>+10 XP</b>.';
+    else if (d.pick === 'wait') why = 'Había tendencia ' + t + ' clara: el método habría buscado una ' + (r.trend === 'up' ? 'compra' : 'venta') + '. +2 XP por participar.';
+    else if (r.trend === 'flat') why = 'No había tendencia clara (EMAs pegadas o sin rumbo): el método era esperar. +2 XP por participar.';
+    else why = 'La tendencia era ' + t + ' y operaste en contra. +2 XP por participar.';
+    return '<div class="callout" role="status"><p style="margin:0 0 6px">' + res + '</p><p style="margin:0">' + why + '</p></div>' +
+      '<p class="muted" style="font-size:.85rem">Premiamos el proceso, no el resultado: una buena decisión puede perder y una mala puede ganar. Eso es lo normal con pocas operaciones.</p>';
+  }
+  function vDuelo() {
+    var d = G.d;
+    if (d.over) {
+      return '<div class="card"><span class="eyebrow">Duelo terminado</span><h1>' + sgn(d.total, 2) + ' R</h1>' +
+        '<p class="muted">Seguiste el método en <b>' + d.okN + ' de ' + d.n + '</b> rondas. +' + d.xp + ' XP.</p>' +
+        '<p class="muted" style="font-size:.9rem">Con ' + d.n + ' operaciones el resultado en R es casi puro azar: en estas series el stop se toca más seguido que el objetivo. Un método se mide con cientos de operaciones, en el Backtester.</p></div>' + freshHtml() +
+        '<div class="stack" style="margin-top:14px"><button class="btn" data-a="jrestart">Jugar otro duelo</button><a class="btn ghost" href="#backtest">Probar un método en el Backtester</a><a class="btn ghost" href="#juego">Volver a Jugá y aprendé</a></div>';
+    }
+    var legend = '<p class="muted" style="font-size:.85rem;margin:0 0 8px"><span class="lg a">▬</span> EMA 20 &nbsp; <span class="lg w">▬</span> EMA 50. Regla: operá a favor de la tendencia (las dos EMAs apuntando igual). Si están pegadas o cruzadas, esperá.</p>';
+    return '<div class="gbar"><span class="mono">Ronda ' + (d.i + 1) + ' de ' + d.n + '</span><span class="mono">Acumulado ' + sgn(d.total, 2) + ' R</span></div>' +
+      '<div class="bar prog" style="margin-bottom:12px"><i style="width:' + (d.i / d.n * 100) + '%"></i></div>' + legend +
+      '<canvas class="cv" id="jcv" role="img" aria-label="Gráfico de velas de la ronda"></canvas>' +
+      (d.pick == null
+        ? '<p class="qt" style="margin:12px 0 8px">¿Qué hacés en la próxima vela? Stop 1 ATR, objetivo 2 ATR, hasta 15 velas.</p>' +
+          '<div class="row"><button class="btn buy" data-a="jdpick" data-s="buy">Comprar</button><button class="btn sell" data-a="jdpick" data-s="sell">Vender</button></div>' +
+          '<button class="btn ghost" data-a="jdpick" data-s="wait" style="margin-top:10px">Esperar</button>'
+        : '<div style="margin-top:12px">' + dReveal(d) + '</div><button class="btn" data-a="jdnext">' + (d.i === d.n - 1 ? 'Ver resultado' : 'Siguiente ronda') + '</button>');
+  }
+  function drawDuelo() {
+    var cv = $('#jcv'), d = G.d; if (!cv || !d || d.over) return;
+    var r = d.round, from = 25, cs = r.shown.slice(from), e20 = r.e20.slice(from), e50 = r.e50.slice(from), lines = [];
+    if (d.pick != null) {
+      var upto = d.out.exit >= 0 ? d.out.exit + 1 : r.future.length;
+      cs = cs.concat(r.future.slice(0, upto));
+      while (e20.length < cs.length) { e20.push(NaN); e50.push(NaN); }
+      if (d.pick !== 'wait') {
+        lines.push({ y: d.out.entry, label: 'entrada', color: css('--ink') });
+        lines.push({ y: d.out.stop, label: 'stop', color: css('--down') });
+        lines.push({ y: d.out.tp, label: 'objetivo', color: css('--up') });
+      }
+    }
+    drawCandles(cv, cs, { h: 280, slots: 60, ema: e20, ema2: e50, lines: lines });
+  }
+
+  /* --- Cazador de fractales --- */
+  function fStart() {
+    var seed = Math.floor(Math.random() * 1e6) + 1;
+    G.f = { seed: seed, round: E.fractalRound(seed), mode: 'up', marks: {}, checked: false, res: null };
+    G.fresh = [];
+  }
+  function fKey(i, t) { return i + ':' + t; }
+  function fCheck() {
+    var f = G.f, truth = {}, hits = 0, wrong = 0, missed = 0, k;
+    f.round.truth.forEach(function (t) { truth[fKey(t.i, t.type)] = true; });
+    for (k in f.marks) if (f.marks[k]) { if (truth[k]) hits++; else wrong++; }
+    for (k in truth) if (!f.marks[k]) missed++;
+    var perfect = wrong === 0 && missed === 0, xp = Math.max(0, hits * 8 - wrong * 4) + (perfect ? 10 : 0);
+    var g = gs(); if (perfect) g.hawk = true;
+    f.res = { hits: hits, wrong: wrong, missed: missed, perfect: perfect, xp: xp, truth: truth };
+    f.checked = true;
+    if (xp) award(xp);
+    finished('fractal', hits);
+  }
+  function vFractal() {
+    var f = G.f, nMarks = Object.keys(f.marks).filter(function (k) { return f.marks[k]; }).length;
+    var head = '<p class="muted" style="margin-top:0">Tocá las velas que son <b>fractales</b>. Elegí primero qué querés marcar: techo (▲) o piso (▼).</p>' +
+      '<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:10px">' +
+      '<button data-a="jfmode" data-m="up" aria-pressed="' + (f.mode === 'up') + '"' + (f.checked ? ' disabled' : '') + '>▲ Techo</button>' +
+      '<button data-a="jfmode" data-m="dn" aria-pressed="' + (f.mode === 'dn') + '"' + (f.checked ? ' disabled' : '') + '>▼ Piso</button></div>' +
+      '<canvas class="cv" id="frcv" style="touch-action:manipulation;cursor:pointer" role="img" aria-label="Gráfico de 24 velas para marcar fractales"></canvas>' +
+      '<p class="muted" style="font-size:.82rem;margin:8px 0">Las 2 primeras y las 2 últimas velas (sombreadas) no pueden ser fractales: les faltan velas a un lado.</p>';
+    if (!f.checked) {
+      return head + '<p class="mono" id="frcount" style="font-size:.85rem">Marcas: ' + nMarks + '</p>' +
+        '<div class="stack"><button class="btn" data-a="jfcheck">Comprobar</button>' +
+        '<details class="card"><summary>¿Qué es un fractal?</summary><p>Es una vela cuyo <b>máximo</b> es más alto que el de las 2 velas anteriores y las 2 siguientes (fractal de techo ▲). O cuyo <b>mínimo</b> es más bajo que el de las 2 velas de cada lado (fractal de piso ▼).</p></details></div>';
+    }
+    var r = f.res;
+    return head + '<div class="card"><span class="eyebrow">Resultado</span><h2 style="margin:4px 0">' + r.hits + (r.hits === 1 ? ' acierto' : ' aciertos') + ' · ' + r.wrong + ' de más · ' + r.missed + ' sin marcar</h2>' +
+      '<p class="muted" style="margin:0 0 6px;font-size:.9rem">Verde: acertaste. Rojo: lo marcaste y no era. Naranja punteado: te lo salteaste.</p>' +
+      '<p class="mono" style="margin:0;font-size:.9rem">+' + r.xp + ' XP' + (r.perfect ? ' · ¡ronda perfecta!' : '') + '</p></div>' + freshHtml() +
+      '<div class="callout">Un fractal se confirma 2 velas después de formarse. Sirve para ubicar techos y pisos (soportes y resistencias), no para adivinar el próximo movimiento.</div>' +
+      '<div class="stack" style="margin-top:12px"><button class="btn" data-a="jrestart">Otra ronda</button><a class="btn ghost" href="#juego">Volver a Jugá y aprendé</a></div>';
+  }
+  function drawFractal() {
+    var cv = $('#frcv'), f = G.f; if (!cv || !f) return;
+    var g = setupCanvas(cv, 300); if (!g) return;
+    var ctx = g.ctx, w = g.w, h = g.h, cs = f.round.candles, n = cs.length;
+    var up = css('--up'), dn = css('--down'), ln = css('--line'), acc = css('--accent'), warn = css('--warn'), s2 = css('--surface-2');
+    var padT = 22, padB = 22, ph = h - padT - padB, lo = Infinity, hi = -Infinity, step = w / n, bw = Math.max(2, step * 0.6);
+    cs.forEach(function (c) { if (c.l < lo) lo = c.l; if (c.h > hi) hi = c.h; });
+    function Y(v) { return padT + (hi - v) / (hi - lo) * ph; }
+    ctx.fillStyle = s2; ctx.fillRect(0, 0, step * 2, h); ctx.fillRect(w - step * 2, 0, step * 2, h);
+    ctx.strokeStyle = ln; ctx.lineWidth = 1;
+    for (var k = 0; k <= 4; k++) { var y = padT + ph * k / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    cs.forEach(function (c, i) {
+      var x = (i + 0.5) * step, col = c.c >= c.o ? up : dn;
+      ctx.strokeStyle = col; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(x, Y(c.h)); ctx.lineTo(x, Y(c.l)); ctx.stroke();
+      var y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c));
+      ctx.fillRect(x - bw / 2, y1, bw, Math.max(1, y2 - y1));
+    });
+    function tri(i, type, color) {
+      var x = (i + 0.5) * step, c = cs[i];
+      ctx.fillStyle = color; ctx.beginPath();
+      if (type === 'up') { var yy = Y(c.h) - 5; ctx.moveTo(x, yy); ctx.lineTo(x - 5, yy - 9); ctx.lineTo(x + 5, yy - 9); }
+      else { var y3 = Y(c.l) + 5; ctx.moveTo(x, y3); ctx.lineTo(x - 5, y3 + 9); ctx.lineTo(x + 5, y3 + 9); }
+      ctx.closePath(); ctx.fill();
+    }
+    Object.keys(f.marks).forEach(function (key) {
+      if (!f.marks[key]) return;
+      var p = key.split(':'), i = +p[0], type = p[1];
+      var color = acc;
+      if (f.checked) color = f.res.truth[key] ? up : dn;
+      tri(i, type, color);
+    });
+    if (f.checked) {
+      Object.keys(f.res.truth).forEach(function (key) {
+        if (f.marks[key]) return;
+        var p = key.split(':'), i = +p[0], type = p[1], x = (i + 0.5) * step, c = cs[i];
+        ctx.strokeStyle = warn; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(x, type === 'up' ? Y(c.h) - 10 : Y(c.l) + 10, 9, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      });
+    }
+  }
+
+  /* --- Pantallas --- */
+  function lvInfo() {
+    var g = gs(), lv = Math.floor(g.xp / 100) + 1, into = g.xp % 100;
+    return { lv: lv, into: into, name: LV_NAMES[Math.min(lv - 1, LV_NAMES.length - 1)], xp: g.xp };
+  }
+  function vJuego() {
+    G.cur = ''; G.fresh = [];
+    var g = gs(), li = lvInfo(), st = streakNow(), today = g.last === dayStr();
+    var cards = [
+      ['quiz', 'Quiz relámpago', '10 preguntas con 3 vidas: velas, indicadores, fractales, sesiones y riesgo.', g.best.quiz != null ? 'Tu mejor: ' + g.best.quiz + ' de 10' : 'Todavía no jugaste'],
+      ['duelo', '¿Compra, venta o esperás?', 'Mirás un gráfico, decidís y se revela qué pasó. Se premia seguir el método, no tener suerte.', g.best.duelo != null ? 'Tu mejor: ' + sgn(g.best.duelo, 2) + ' R' : 'Todavía no jugaste'],
+      ['fractal', 'Cazador de fractales', 'Tocá en el gráfico los techos y pisos que marca el indicador del video.', g.best.fractal != null ? 'Tu mejor: ' + g.best.fractal + ' aciertos' : 'Todavía no jugaste']
+    ];
+    return '<section class="xpcard"><div class="xptop"><div><span class="eyebrow">Nivel ' + li.lv + '</span><h1 style="margin:2px 0 0">' + esc(li.name) + '</h1></div>' +
+      '<div class="xpn mono">' + li.xp + ' XP</div></div><div class="bar big"><i style="width:' + li.into + '%"></i></div>' +
+      '<p class="muted mono" style="font-size:.8rem;margin:0">' + li.into + ' de 100 XP para el nivel ' + (li.lv + 1) + '</p></section>' +
+      '<div class="mission ' + (today ? 'done' : '') + '"><span class="chip">' + (today ? '✓' : '○') + '</span><span><b>Misión de hoy:</b> ' + (today ? 'ya jugaste hoy. ¡Bien!' : 'jugá una partida para mantener tu racha.') + '</span><span class="mono rach">Racha: ' + st + (st === 1 ? ' día' : ' días') + '</span></div>' +
+      '<h2>Elegí un juego</h2><div class="stack">' +
+      cards.map(function (c) { return '<a class="tool gcard" href="#jugar-' + c[0] + '"><b>' + c[1] + '</b><span>' + c[2] + '</span><small class="mono">' + c[3] + '</small></a>'; }).join('') + '</div>' +
+      '<h2>Insignias</h2><div class="badges">' + BADGES.map(function (b) {
+        var has = !!g.badges[b.id];
+        return '<div class="bd' + (has ? ' on' : '') + '"><span class="st">' + (has ? '★' : '☆') + '</span><b>' + esc(b.t) + '</b><small>' + esc(b.d) + '</small></div>';
+      }).join('') + '</div>' +
+      '<p class="disc">Los gráficos de los juegos son simulados. Sirven para entrenar el ojo y la disciplina, no para predecir mercados reales.</p>';
+  }
+  function gameTitle(arg) { return { quiz: 'Quiz relámpago', duelo: 'Compra, venta o esperar', fractal: 'Cazador de fractales' }[arg] || 'Jugar'; }
+  function vJugar(arg) {
+    if (G.cur !== arg) {
+      G.cur = arg;
+      if (arg === 'quiz') qStart(); else if (arg === 'duelo') dStart(); else if (arg === 'fractal') fStart();
+    }
+    if (arg === 'quiz') return vQuiz();
+    if (arg === 'duelo') return vDuelo();
+    if (arg === 'fractal') return vFractal();
+    return '<p>Juego no encontrado.</p><a class="btn ghost" href="#juego">Volver</a>';
+  }
+  function mJugar(arg) {
+    if (arg === 'duelo') { drawFn = drawDuelo; drawFn(); }
+    else if (arg === 'fractal') { drawFn = drawFractal; drawFn(); }
+  }
+  ROUTES.juego = { t: 'Jugá y aprendé', tab: 'practicar', up: 'inicio', v: vJuego };
+  ROUTES.jugar = { t: gameTitle, tab: 'practicar', up: 'juego', v: vJugar, m: mJugar };
+
+  actions.jrestart = function () { G.cur = ''; render(); window.scrollTo(0, 0); };
+  actions.jqans = function (t) {
+    var Q = G.q; if (!Q || Q.picked != null) return;
+    var it = Q.qs[Q.i], o = +t.dataset.o; Q.picked = o;
+    if (o === it.a) { Q.ok++; Q.streak++; var gain = 10 + Math.min(5, Q.streak - 1) * 2; Q.xp += gain; award(gain); }
+    else { Q.lives--; Q.streak = 0; }
+    render();
+  };
+  actions.jqnext = function () {
+    var Q = G.q; if (!Q) return;
+    Q.i++; Q.picked = null;
+    if (Q.lives <= 0 || Q.i >= Q.qs.length) {
+      Q.over = true;
+      if (Q.ok === Q.qs.length) gs().perfectQuiz = true;
+      finished('quiz', Q.ok);
+    }
+    render(); window.scrollTo(0, 0);
+  };
+  actions.jdpick = function (t) {
+    var d = G.d; if (!d || d.pick != null) return;
+    var side = t.dataset.s, ok;
+    d.pick = side; d.out = E.duelResolve(d.round, side); ok = E.duelProcessOk(d.round, side);
+    var xp = ok ? 10 : 2, g = gs();
+    if (ok) { d.okN++; g.method++; if (side === 'wait') g.waits++; }
+    d.total += d.out.r; d.xp += xp; award(xp);
+    render();
+  };
+  actions.jdnext = function () {
+    var d = G.d; if (!d) return;
+    d.i++;
+    if (d.i >= d.n) { d.over = true; finished('duelo', Math.round(d.total * 100) / 100); }
+    else { d.round = E.duelRound(d.seed + d.i * 17); d.pick = null; d.out = null; }
+    render(); window.scrollTo(0, 0);
+  };
+  actions.jfmode = function (t) { if (G.f && !G.f.checked) { G.f.mode = t.dataset.m; render(); } };
+  actions.jfcheck = function () { if (G.f && !G.f.checked) { fCheck(); render(); } };
+  document.addEventListener('click', function (e) {
+    var cv = e.target;
+    if (!cv || cv.id !== 'frcv' || !G.f || G.f.checked) return;
+    var rect = cv.getBoundingClientRect(), n = G.f.round.candles.length, i = Math.floor((e.clientX - rect.left) / (rect.width / n));
+    if (i < 2 || i >= n - 2) return;
+    var key = fKey(i, G.f.mode);
+    if (G.f.marks[key]) delete G.f.marks[key]; else G.f.marks[key] = true;
+    drawFractal();
+    var el = $('#frcount'); if (el) el.textContent = 'Marcas: ' + Object.keys(G.f.marks).length;
+  });
 
   /* ---------- arranque ---------- */
   applyTheme();

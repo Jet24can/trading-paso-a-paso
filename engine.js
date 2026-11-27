@@ -534,12 +534,62 @@
     };
   }
 
+  /* ---------- Juegos didácticos ---------- */
+  /* Fractal de Bill Williams: un máximo (o mínimo) que supera a las n velas de cada lado. Se confirma n velas después. */
+  function fractals(c, n) {
+    n = n || 2;
+    var out = [], i, j, up, dn;
+    for (i = n; i < c.length - n; i++) {
+      up = true; dn = true;
+      for (j = 1; j <= n; j++) {
+        if (!(c[i].h > c[i - j].h && c[i].h > c[i + j].h)) up = false;
+        if (!(c[i].l < c[i - j].l && c[i].l < c[i + j].l)) dn = false;
+      }
+      if (up) out.push({ i: i, type: 'up' });
+      if (dn) out.push({ i: i, type: 'dn' });
+    }
+    return out;
+  }
+  /* Ronda de "¿compra, vende o esperás?": 70 velas visibles y 15 futuras ocultas. */
+  function duelRound(seed) {
+    var r = mulberry32(seed * 7 + 3), all = genSeries({ n: 90, seed: seed, start: 1200 + Math.floor(r() * 3000), mode: 'mixed' });
+    var cut = 70, shown = all.slice(0, cut), future = all.slice(cut, cut + 15);
+    var cl = all.map(function (x) { return x.c; }), e20 = ema(cl, 20), e50 = ema(cl, 50), a = atr(all, 14);
+    var k = cut - 1, atrv = a[k], gap = e20[k] - e50[k], slope = e20[k] - e20[k - 5];
+    var trend = 'flat';
+    if (Math.abs(gap) > 0.3 * atrv) trend = (gap > 0 && slope > 0) ? 'up' : ((gap < 0 && slope < 0) ? 'down' : 'flat');
+    return { seed: seed, shown: shown, future: future, e20: e20.slice(0, cut), e50: e50.slice(0, cut), atr: atrv, trend: trend, gapAtr: gap / atrv };
+  }
+  /* Resuelve la decisión: stop 1 ATR, objetivo 2 ATR, hasta 15 velas. Si toca stop y objetivo en la misma vela, cuenta el stop. */
+  function duelResolve(round, side) {
+    var fut = round.future, entry = fut[0].o, a = round.atr;
+    if (side === 'wait') return { side: side, r: 0, result: 'wait', entry: entry, stop: NaN, tp: NaN, exit: -1 };
+    var dir = side === 'buy' ? 1 : -1, stop = entry - dir * a, tp = entry + dir * 2 * a, i, c;
+    for (i = 0; i < fut.length; i++) {
+      c = fut[i];
+      if (dir === 1 ? c.l <= stop : c.h >= stop) return { side: side, r: -1, result: 'stop', entry: entry, stop: stop, tp: tp, exit: i };
+      if (dir === 1 ? c.h >= tp : c.l <= tp) return { side: side, r: 2, result: 'tp', entry: entry, stop: stop, tp: tp, exit: i };
+    }
+    return { side: side, r: dir * (fut[fut.length - 1].c - entry) / a, result: 'time', entry: entry, stop: stop, tp: tp, exit: fut.length - 1 };
+  }
+  /* ¿La decisión sigue el método? Compra con tendencia alcista, venta con bajista, esperar si no hay tendencia clara. */
+  function duelProcessOk(round, side) {
+    return (side === 'buy' && round.trend === 'up') || (side === 'sell' && round.trend === 'down') || (side === 'wait' && round.trend === 'flat');
+  }
+  /* Ronda de "cazador de fractales": 24 velas; se buscan fractales con n = 2 (las 2 últimas no se pueden confirmar). */
+  function fractalRound(seed) {
+    var all = genSeries({ n: 60, seed: seed, start: 1500 + (seed % 7) * 400, mode: 'mixed' });
+    var c = all.slice(18, 42);
+    return { seed: seed, candles: c, truth: fractals(c, 2) };
+  }
+
   var api = {
     mulberry32: mulberry32, genSeries: genSeries, sma: sma, ema: ema, rsi: rsi, atr: atr,
     checkExit: checkExit, buildSignals: buildSignals, metrics: metrics, maxDrawdown: maxDrawdown,
     backtest: backtest, calcRisk: calcRisk, capitalAfterLosses: capitalAfterLosses,
     journalR: journalR, parseCSV: parseCSV,
     nyShift: nyShift, aggregate: aggregate, genIntraday: genIntraday, goldPrepare: goldPrepare, goldRun: goldRun, GOLD_DEF: GOLD_DEF,
+    fractals: fractals, duelRound: duelRound, duelResolve: duelResolve, duelProcessOk: duelProcessOk, fractalRound: fractalRound,
     macd: macd, IND_DEF: IND_DEF, indSeries: indSeries, indConds: indConds, indRun: indRun
   };
   root.TPE = api;
