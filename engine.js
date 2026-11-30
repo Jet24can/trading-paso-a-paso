@@ -583,13 +583,79 @@
     return { seed: seed, candles: c, truth: fractals(c, 2) };
   }
 
+  /* ---------- Oro diario: solo compra contra comprar y mantener ---------- */
+  /* Curvas largo/efectivo: la señal se mira al cierre anterior y se ejecuta a la apertura. costSide en % por operación (compra o venta). */
+  function holdRun(c, o) {
+    var n = c.length, cl = c.map(function (x) { return x.c; }), slow = o.slow || 200, fast = o.fast || 50, cost = (o.costSide || 0) / 100;
+    var ef = ema(cl, fast), es = ema(cl, slow), mode = o.mode || 'trend', start = slow, eq = 1, pos = 0, entryEq = 1, entryI = 0;
+    var curve = new Array(n).fill(1), bh = new Array(n).fill(1), trades = [], inDays = 0, i, w;
+    function want(k) {
+      if (!isFinite(es[k])) return 0;
+      return mode === 'trend' ? ((cl[k] > es[k] && ef[k] > es[k]) ? 1 : 0) : (cl[k] > es[k] ? 1 : 0);
+    }
+    for (i = start + 1; i < n; i++) {
+      w = want(i - 1);
+      if (pos === 1 && w === 0) {
+        eq *= c[i].o / c[i - 1].c; eq *= 1 - cost;
+        trades.push({ i0: entryI, i1: i, ret: eq / entryEq - 1 }); pos = 0;
+      } else if (pos === 0 && w === 1) {
+        eq *= 1 - cost; entryEq = eq; entryI = i; eq *= c[i].c / c[i].o; pos = 1;
+      } else if (pos === 1) eq *= c[i].c / c[i - 1].c;
+      if (pos === 1) inDays++;
+      curve[i] = eq;
+      bh[i] = (1 - cost) * c[i].c / c[start + 1].o;
+    }
+    for (i = 0; i <= start; i++) { curve[i] = 1; bh[i] = 1; }
+    var open = pos === 1 ? { i0: entryI, ret: eq / entryEq - 1 } : null;
+    var wins = trades.filter(function (t) { return t.ret > 0; }).length;
+    var last = n - 1, since = start + 1, cur = want(last);
+    for (i = last; i > start; i--) { if (want(i - 1) !== cur) { since = i; break; } if (i === start + 1) since = i; }
+    return { curve: curve, bh: bh, start: start + 1, trades: trades, open: open, n: trades.length + (open ? 1 : 0), winRate: trades.length ? wins / trades.length * 100 : NaN,
+      exposure: n > start + 1 ? inDays / (n - start - 1) * 100 : 0, rstats: null,
+      status: { inPos: want(last) === 1, since: since, price: c[last].c, ef: ef[last], es: es[last] } };
+  }
+  function rangeStats(curve, a, b) {
+    a = Math.max(1, a); if (b - a < 2) return null;
+    var base = curve[a - 1], peak = 1, dd = 0, i, v;
+    for (i = a; i < b; i++) { v = curve[i] / base; if (v > peak) peak = v; if (1 - v / peak > dd) dd = 1 - v / peak; }
+    return { ret: (curve[b - 1] / base - 1) * 100, dd: dd * 100 };
+  }
+  /* Estrategias para comparar. strat: 'trend' | 'ema200' | 'pullR' | 'pull20'. costSide en % por lado. */
+  function goldCompare(c, o) {
+    var n = c.length, strat = o.strat || 'trend', side = o.costSide == null ? 0.3 : o.costSide, r, bh, curve, start, rstats = null, trades, winRate, exposure, status;
+    if (strat === 'trend' || strat === 'ema200') {
+      r = holdRun(c, { mode: strat, costSide: side }); curve = r.curve; bh = r.bh; start = r.start; trades = r.n; winRate = r.winRate; exposure = r.exposure; status = r.status;
+    } else {
+      var h = holdRun(c, { mode: 'trend', costSide: side }); bh = h.bh; start = h.start;
+      if (strat === 'pullR') {
+        var ir = indRun(c, { dir: 'long', costPct: side * 2, trend: 'ema200', rsiWin: 5, riskPct: o.riskPct || 1, oosPct: 30 });
+        curve = ir.curve; rstats = ir.mL; trades = ir.mL.n; winRate = ir.mL.winRate; exposure = ir.exposure;
+        status = { inPos: !!ir.open, pend: ir.status && ir.status.pend, price: c[n - 1].c };
+      } else {
+        var bt = backtest(c, { strategy: 'pullback', params: { p1: 50, p2: 20 }, dir: 'long', stopAtr: 1.5, rr: 2, riskPct: o.riskPct || 1, costPct: side * 2, maxBars: 30, oosPct: 30 });
+        curve = bt.curve; rstats = bt.all; trades = bt.all.n; winRate = bt.all.winRate; exposure = NaN; status = { inPos: false, price: c[n - 1].c };
+      }
+    }
+    var cuts = [['2006-2012', null, '2012-01-01'], ['2012-2018', '2012-01-01', '2019-01-01'], ['2019-2026', '2019-01-01', null]], periods = [];
+    var di = function (d) { for (var k = 0; k < n; k++) if (c[k].d >= d) return k; return n; };
+    cuts.forEach(function (ct) {
+      var a = ct[1] ? di(ct[1]) : start, b = ct[2] ? di(ct[2]) : n; a = Math.max(a, start + 1);
+      var sa = rangeStats(curve, a, b), ba = rangeStats(bh, a, b);
+      if (sa && ba && b - a > 120) periods.push({ name: ct[0], a: a, b: b, s: sa, bh: ba });
+    });
+    var pk = di('2026-01-29');
+    if (n - pk > 60 && pk > start + 1) periods.push({ name: 'Desde ene-2026', a: pk, b: n, s: rangeStats(curve, pk, n), bh: rangeStats(bh, pk, n) });
+    return { curve: curve, bh: bh, start: start, strat: strat, all: { s: rangeStats(curve, start + 1, n), bh: rangeStats(bh, start + 1, n) }, periods: periods,
+      trades: trades, winRate: winRate, exposure: exposure, rstats: rstats, status: status, costSide: side };
+  }
+
   var api = {
     mulberry32: mulberry32, genSeries: genSeries, sma: sma, ema: ema, rsi: rsi, atr: atr,
     checkExit: checkExit, buildSignals: buildSignals, metrics: metrics, maxDrawdown: maxDrawdown,
     backtest: backtest, calcRisk: calcRisk, capitalAfterLosses: capitalAfterLosses,
     journalR: journalR, parseCSV: parseCSV,
     nyShift: nyShift, aggregate: aggregate, genIntraday: genIntraday, goldPrepare: goldPrepare, goldRun: goldRun, GOLD_DEF: GOLD_DEF,
-    fractals: fractals, duelRound: duelRound, duelResolve: duelResolve, duelProcessOk: duelProcessOk, fractalRound: fractalRound,
+    holdRun: holdRun, rangeStats: rangeStats, goldCompare: goldCompare, fractals: fractals, duelRound: duelRound, duelResolve: duelResolve, duelProcessOk: duelProcessOk, fractalRound: fractalRound,
     macd: macd, IND_DEF: IND_DEF, indSeries: indSeries, indConds: indConds, indRun: indRun
   };
   root.TPE = api;

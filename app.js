@@ -244,9 +244,10 @@
       (next ? '<a class="btn" href="#leccion-' + next.id + '">' + (done ? 'Continuar: ' : 'Empezar: ') + esc(next.title) + '</a>' :
         '<p class="ok-note">Ya pasaste por todas las lecciones. Seguí practicando en demo.</p>') + '</section>' +
       '<a class="btn gamebtn" href="#juego"><span>Jugá y aprendé</span><small>Quiz, gráficos y fractales con puntos y rachas</small></a>' +
-      '<a class="btn ghost gamebtn" href="#curso"><span>Curso interactivo: Trading en práctica</span><small>5 módulos con ejercicios, quiz y certificado</small></a>' +
+      '<a class="btn ghost gamebtn" href="#curso"><span>Curso interactivo: Trading en práctica</span><small>8 módulos con ejercicios, quiz y certificado</small></a>' +
       '<h2>Tres niveles</h2><div class="levels">' + C.levels.map(levelCard).join('') + '</div>' +
       '<h2>Para practicar</h2><div class="tools">' +
+      '<a class="tool" href="#orodiario"><b>Oro diario</b><span>Solo compra contra comprar y mantener.</span></a>' +
       '<a class="tool" href="#oro"><b>Oro swing</b><span>Gráfico con EMAs, señales, stop y objetivo.</span></a>' +
       '<a class="tool" href="#simulador"><b>Simulador</b><span>Operá velas simuladas con stop y objetivo.</span></a>' +
       '<a class="tool" href="#backtest"><b>Backtester</b><span>Probá reglas sobre datos simulados o tu CSV.</span></a>' +
@@ -258,7 +259,7 @@
 
   /* ---------- Aprender ---------- */
   function vAprender() {
-    return '<a class="btn ghost gamebtn" href="#curso" style="margin-top:0"><span>Curso interactivo: Trading en práctica</span><small>5 módulos con ejercicios, quiz y certificado</small></a>' + C.levels.map(function (lv) {
+    return '<a class="btn ghost gamebtn" href="#curso" style="margin-top:0"><span>Curso interactivo: Trading en práctica</span><small>8 módulos con ejercicios, quiz y certificado</small></a>' + C.levels.map(function (lv) {
       var p = levelProgress(lv.id), ls = lessonsOf(lv.id);
       return '<div class="lvl-head" style="--c:var(--lv' + lv.n + ')"><h2>' + esc(lv.name) + '</h2><span class="tag">Nivel ' + lv.n + ' · ' + p.done + '/' + p.total + '</span></div>' +
         '<p class="muted" style="margin:-4px 0 12px">' + esc(lv.desc) + '</p>' +
@@ -339,8 +340,9 @@
   /* ---------- Practicar ---------- */
   function vPracticar() {
     return '<div class="stack">' +
-      [['curso', 'Curso interactivo', 'Trading en práctica: 5 módulos con ejercicios interactivos, quiz y certificado de finalización.'],
+      [['curso', 'Curso interactivo', 'Trading en práctica: 8 módulos con ejercicios interactivos, quiz y certificado de finalización.'],
        ['juego', 'Jugá y aprendé', 'Juegos cortos con puntos, niveles y racha: quiz, compra/venta/esperar sobre gráficos y cazador de fractales.'],
+       ['orodiario', 'Oro diario: solo compra vs mantener', 'GLD (el CEDEAR de IOL lo replica): probá 4 reglas de solo compra y compará con comprar y mantener, por período.'],
        ['oro', 'Oro swing con gráfico', 'Tu estrategia con EMA 20/50: velas 1D y 4H, cuándo comprar o vender, stop, objetivo y resultado.'],
        ['oroind', 'Oro con EMA, RSI y MACD', 'La estrategia del video de los 3 indicadores, con compra y venta, gráfico, stop y objetivo.'],
        ['nasdaq', 'Nasdaq con EMA, RSI y MACD', 'La misma estrategia aplicada al Nasdaq 100, con gráfico diario o de 4 horas.'],
@@ -2193,7 +2195,7 @@
     var c = cs(), nDone = CURSO.filter(function (m) { return c.done[m.id]; }).length, pct = Math.round(nDone / CURSO.length * 100);
     var next = CURSO.filter(function (m) { return !c.done[m.id]; })[0];
     return '<section class="intro"><span class="eyebrow">Curso interactivo</span><h1>Trading en práctica</h1>' +
-      '<p class="muted">5 módulos cortos. En cada uno aprendés una idea, la probás con un ejercicio interactivo y la comprobás con 3 preguntas.</p>' +
+      '<p class="muted">' + CURSO.length + ' módulos cortos. En cada uno aprendés una idea, la probás con un ejercicio interactivo y la comprobás con 3 preguntas.</p>' +
       '<div class="bar big"><i style="width:' + pct + '%"></i></div><p class="muted mono" style="font-size:.82rem">' + nDone + ' de ' + CURSO.length + ' módulos · ' + pct + '%</p>' +
       (next ? '<a class="btn" href="#modulo-' + next.id + '">' + (nDone ? 'Continuar: ' : 'Empezar: ') + esc(next.t) + '</a>' : '') + '</section>' +
       '<h2>Módulos</h2>' + CURSO.map(function (m, i) {
@@ -2204,11 +2206,11 @@
   }
   function vCert() {
     var c = cs();
-    if (!courseDone()) return '<div class="note"><span class="lbl">Certificado</span><p style="margin:0">Completá los 5 módulos para obtener tu certificado de finalización.</p></div>';
+    if (!courseDone()) return '<div class="note"><span class="lbl">Certificado</span><p style="margin:0">Completá los ' + CURSO.length + ' módulos para obtener tu certificado de finalización.</p></div>';
     var last = CURSO.map(function (m) { return c.done[m.id]; }).sort().pop();
     return '<h2>Tu certificado</h2><div class="fld noprint"><label for="cert_name">Tu nombre</label><input id="cert_name" type="text" maxlength="60" value="' + esc(c.name) + '" data-cs="name" autocomplete="name"></div>' +
       '<div class="cert"><span class="eyebrow">Certificado de finalización</span><h2 id="cert_who">' + esc(c.name || 'Tu nombre') + '</h2>' +
-      '<p>completó el curso interactivo <b>Trading en práctica</b> (5 módulos con ejercicios y evaluación) de la app Trading Paso a Paso.</p><p class="mono" style="font-size:.82rem">Fecha: ' + esc(last) + '</p>' +
+      '<p>completó el curso interactivo <b>Trading en práctica</b> (' + CURSO.length + ' módulos con ejercicios y evaluación) de la app Trading Paso a Paso.</p><p class="mono" style="font-size:.82rem">Fecha: ' + esc(last) + '</p>' +
       '<p class="muted" style="font-size:.78rem;margin:0">Constancia educativa de autoevaluación.</p></div>' +
       '<button class="btn ghost noprint" data-a="cprint" style="margin-top:10px">Imprimir o guardar como PDF</button>';
   }
@@ -2229,7 +2231,7 @@
   }
   function vModulo(id) {
     var m = modById(id); if (!m) return '<p>Módulo no encontrado.</p><a class="btn ghost" href="#curso">Volver al curso</a>';
-    var c = cs(), exHtml = { candle: vCandle, size: vSize, trend: vTrend, expect: vExpect, plan: vPlan2 }[m.ex](), idx = CURSO.indexOf(m), nxt = CURSO[idx + 1];
+    var c = cs(), exHtml = { candle: vCandle, size: vSize, trend: vTrend, expect: vExpect, plan: vPlan2, rsi: vRsi, fractal: vFx, clock: vClock }[m.ex](), idx = CURSO.indexOf(m), nxt = CURSO[idx + 1];
     return '<span class="eyebrow">Módulo ' + (idx + 1) + ' de ' + CURSO.length + ' · ' + m.mins + ' min</span>' +
       '<h2 style="margin-top:4px">1 · Aprendé</h2><div class="card">' + m.intro.map(function (p) { return '<p style="margin:0 0 8px">' + rich(p) + '</p>'; }).join('') + '</div>' +
       '<h2>2 · Probá: ' + esc(m.exTitle) + '</h2><p class="muted" style="margin-top:0">' + esc(m.exIntro) + '</p>' + exHtml +
@@ -2242,6 +2244,9 @@
     if (m.ex === 'candle') { drawFn = drawBuilder; candleUpdate(); }
     else if (m.ex === 'trend') { drawFn = drawTrend; drawFn(); }
     else if (m.ex === 'expect') expUpdate();
+    else if (m.ex === 'rsi') { drawFn = drawRsi; drawFn(); }
+    else if (m.ex === 'fractal') { drawFn = drawFractal; drawFn(); }
+    else if (m.ex === 'clock') clkUpdate();
   }
   ROUTES.curso = { t: 'Curso: Trading en práctica', tab: 'aprender', up: 'inicio', v: vCurso };
   ROUTES.modulo = { t: function (a) { var m = modById(a); return m ? m.t : 'Módulo'; }, tab: 'aprender', up: 'curso', v: vModulo, m: mModulo };
@@ -2295,6 +2300,269 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset && t.dataset.cs === 'plan') { cs().plan[t.dataset.k] = t.value; planUpdate(); }
+  });
+
+  /* ---------- Curso: módulos 6 a 8 ---------- */
+  CURSO.push(
+    { id: 'm6', t: 'RSI y MACD', mins: 10, ex: 'rsi',
+      intro: ['El **RSI** mide la fuerza de las últimas subas y bajas en una escala de 0 a 100. El estándar usa 14 velas.',
+        'Se lee así: **menos de 30 = sobrevendido** (cayó mucho y rápido), **más de 70 = sobrecomprado**, y en el medio, zona neutral. No es una señal de compra o venta por sí solo: en una tendencia fuerte puede quedarse en zona extrema por mucho tiempo.',
+        'El **MACD** es la diferencia entre dos EMAs (12 y 26), con una línea de señal (EMA 9). Si la línea MACD cruza hacia arriba la señal, el impulso se vuelve alcista; hacia abajo, bajista. Sirve para confirmar, no para adivinar.'],
+      exTitle: 'Leé la zona del RSI', exIntro: 'Arriba está el precio y abajo el RSI, con las líneas de 30 y 70. Decí en qué zona está el RSI al final del gráfico. Necesitás 4 de 5.',
+      quiz: [
+        { q: 'El RSI marca 75. ¿Qué significa?', o: ['Zona de sobrecompra: subió mucho y rápido, pero no es una venta automática', 'Que va a bajar seguro', 'Que hay que comprar más', 'Que el volumen es alto'], a: 0, why: 'Sobrecompra describe lo que ya pasó. En tendencias fuertes el RSI puede seguir alto mucho tiempo.' },
+        { q: 'La línea MACD cruza hacia abajo su línea de señal. Indica que…', o: ['El impulso se vuelve bajista', 'El impulso se vuelve alcista', 'El precio llegó a su piso', 'No pasa nada'], a: 0, why: 'Es un cambio de impulso. Funciona mejor como confirmación junto con la tendencia.' },
+        { q: '¿Cuál es el mejor uso de RSI y MACD?', o: ['Como confirmación, junto con la tendencia y un stop', 'Como señal única de entrada', 'Para adivinar el máximo', 'Para evitar usar stop'], a: 0, why: 'Solos dan muchas señales falsas. Combinados con tendencia y gestión del riesgo, se usan para elegir el momento.' }
+      ] },
+    { id: 'm7', t: 'Fractales', mins: 8, ex: 'fractal',
+      intro: ['Un **fractal** (de Bill Williams) marca un techo o un piso local usando 5 velas.',
+        '**Techo (▲):** la vela del medio tiene el máximo más alto que las 2 velas anteriores y las 2 siguientes. **Piso (▼):** su mínimo es más bajo que el de las 2 velas de cada lado.',
+        'Se confirma **2 velas después**, así que llega tarde. **No predice** nada: sirve para ubicar soportes, resistencias y dónde poner el stop.'],
+      exTitle: 'Encontrá los fractales', exIntro: 'Elegí techo o piso y tocá las velas. Comprobá: necesitás al menos 3 aciertos y no más de 1 error.',
+      quiz: [
+        { q: '¿Cuándo se confirma un fractal?', o: ['2 velas después de formarse', 'En la misma vela', 'Nunca', '10 velas después'], a: 0, why: 'Hay que esperar las 2 velas de la derecha: por eso llega tarde.' },
+        { q: 'Estás comprando. ¿Dónde podrías poner el stop usando fractales?', o: ['Un poco debajo del último fractal de piso', 'Sobre el último fractal de techo', 'Pegado al precio de entrada', 'Sin stop'], a: 0, why: 'Si el precio pierde el último piso, la idea de la compra falló.' },
+        { q: 'Los fractales sirven principalmente para…', o: ['Ubicar techos y pisos ya formados (soportes y resistencias)', 'Predecir el próximo movimiento', 'Garantizar ganancias', 'Medir el volumen'], a: 0, why: 'Marcan lo que ya pasó. No predicen.' }
+      ] },
+    { id: 'm8', t: 'Sesiones y la vela de 7H', mins: 8, ex: 'clock',
+      intro: ['El oro cotiza casi 24 horas. El día de los futuros arranca a las **18:00 de Nueva York** con la sesión de **Asia**. **Londres** abre a la **01:00** y **Nueva York** a las **08:00** (hora de Nueva York).',
+        'Una idea que circula en redes: dividir el día en **velas de 7 horas** y tener 3 velas, una por sesión: 18 a 01, 01 a 08 y 08 a 15. Después queda un tramo corto hasta el cierre.',
+        'Ojo: que la 7H sea "la mejor temporalidad" **no está demostrado**. La ventaja, si existe, es alinear las velas con las sesiones, y eso se prueba con datos. Pasaje a hora argentina: en el horario de invierno de EE.UU. (como ahora) son **+2 horas**; en verano, +1.'],
+      exTitle: 'Reloj de sesiones', exIntro: 'Mové la hora de Nueva York y mirá la sesión y la hora argentina. Cumplí los 3 desafíos.',
+      quiz: [
+        { q: 'Si en Nueva York son las 08:00 (horario de invierno de EE.UU.), ¿qué hora es en Argentina?', o: ['10:00', '06:00', '08:00', '13:00'], a: 0, why: 'En invierno de EE.UU. la diferencia es de 2 horas: 08:00 + 2 = 10:00.' },
+        { q: '¿Qué dos sesiones ocupan las velas de 7H 18-01 y 01-08?', o: ['Asia y Londres', 'Londres y Nueva York', 'Nueva York y Asia', 'Solo Asia'], a: 0, why: '18 a 01 es Asia, 01 a 08 es Londres y 08 a 15 es Nueva York.' },
+        { q: '¿Está demostrado que la temporalidad de 7H es la mejor?', o: ['No: hay que probarlo con datos antes de creerlo', 'Sí, siempre', 'Solo en el oro', 'Sí, porque tiene 3 velas'], a: 0, why: 'El video lo afirma sin pruebas. Cualquier regla se mide con backtest.' }
+      ] }
+  );
+
+  /* --- ejercicio RSI --- */
+  function rsiSeeds() {
+    var want = ['os', 'ob', 'ne', 'os', 'ne'], out = [], s = Math.floor(Math.random() * 5e5) + 1, tries = 0, i;
+    function zone(seed) {
+      var r = E.duelRound(seed), v = E.rsi(r.shown.map(function (x) { return x.c; }), 14), x = v[v.length - 1];
+      return x < 28 ? 'os' : (x > 72 ? 'ob' : ((x >= 42 && x <= 58) ? 'ne' : ''));
+    }
+    for (i = 0; i < want.length; i++) { for (; tries < 6000; s++, tries++) { if (zone(s) === want[i]) { out.push(s++); break; } } }
+    return shuffled(out);
+  }
+  function rsiNew() { CM.rsi = { seeds: rsiSeeds(), i: 0, ok: 0, pick: null, over: false }; }
+  function rsiData(seed) {
+    var r = E.duelRound(seed), cl = r.shown.map(function (x) { return x.c; }), v = E.rsi(cl, 14), x = v[v.length - 1];
+    return { cl: cl, rsi: v, val: x, zone: x < 30 ? 'os' : (x > 70 ? 'ob' : 'ne') };
+  }
+  var RSI_TXT = { os: 'sobrevendido (menos de 30)', ob: 'sobrecomprado (más de 70)', ne: 'neutral (entre 30 y 70)' };
+  function vRsi() {
+    if (!CM.rsi) rsiNew();
+    var t = CM.rsi, c = cs(), n = t.seeds.length;
+    if (t.over) {
+      var ok = t.ok >= 4;
+      return '<div class="card"><h2 style="margin:0">' + t.ok + ' de ' + n + '</h2><p class="muted" style="margin:6px 0 0">' + (ok ? 'Aprobado. Ya leés el RSI.' : 'Necesitás 4. Repasá las zonas y probá de nuevo.') + '</p></div>' +
+        '<button class="btn' + (ok ? ' ghost' : '') + '" data-a="crretry" style="margin-top:10px">' + (ok ? 'Practicar otra vez' : 'Reintentar') + '</button>';
+    }
+    var d = rsiData(t.seeds[t.i]);
+    return '<div class="gbar"><span class="mono">Gráfico ' + (t.i + 1) + ' de ' + n + '</span><span class="mono">Aciertos ' + t.ok + '</span></div>' +
+      '<canvas class="cv" id="rsicv" role="img" aria-label="Precio y RSI"></canvas>' +
+      (t.pick == null
+        ? '<p class="qt" style="margin:12px 0 8px">¿En qué zona está el RSI al final del gráfico?</p><div class="stack"><button class="btn ghost" data-a="crpick" data-s="os">Sobrevendido (menos de 30)</button><button class="btn ghost" data-a="crpick" data-s="ne">Neutral (entre 30 y 70)</button><button class="btn ghost" data-a="crpick" data-s="ob">Sobrecomprado (más de 70)</button></div>'
+        : '<div class="callout" role="status" style="margin-top:10px">' + (t.pick === d.zone ? '<b>Correcto.</b> ' : '<b>No era esa.</b> ') + 'El RSI marcaba <b>' + nf(d.val, 0) + '</b>: ' + RSI_TXT[d.zone] + '.' +
+          (d.zone === 'ne' ? '' : ' Ojo: eso no garantiza un giro del precio.') + '</div><button class="btn" data-a="crnext">' + (t.i === n - 1 ? 'Ver resultado' : 'Siguiente') + '</button>');
+  }
+  function drawRsi() {
+    var cv = $('#rsicv'), t = CM.rsi; if (!cv || !t || t.over) return;
+    var d = rsiData(t.seeds[t.i]), from = 25, cl = d.cl.slice(from), rs = d.rsi.slice(from);
+    var g = setupCanvas(cv, 320); if (!g) return;
+    var ctx = g.ctx, w = g.w, h = g.h, acc = css('--accent'), ln = css('--line'), mut = css('--muted'), ink = css('--ink'), s2 = css('--surface-2'), warn = css('--warn');
+    var topH = 170, gap = 18, padR = 34, pw = w - padR, lo = Math.min.apply(null, cl), hi = Math.max.apply(null, cl), step = pw / (cl.length - 1);
+    function Yp(v) { return 8 + (hi - v) / (hi - lo || 1) * (topH - 16); }
+    function Yr(v) { return topH + gap + (100 - v) / 100 * (h - topH - gap - 8); }
+    ctx.strokeStyle = ln; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, w - 1, topH);
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.8; ctx.beginPath();
+    cl.forEach(function (v, i) { var x = i * step, y = Yp(v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
+    ctx.fillStyle = s2; ctx.fillRect(0, Yr(70), pw, Yr(30) - Yr(70));
+    ctx.font = '11px "JetBrains Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle'; ctx.fillStyle = mut;
+    [30, 70].forEach(function (v) { ctx.strokeStyle = warn; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(0, Yr(v)); ctx.lineTo(pw, Yr(v)); ctx.stroke(); ctx.setLineDash([]); ctx.fillText(String(v), pw + 6, Yr(v)); });
+    ctx.fillText('RSI', 4, topH + gap - 6);
+    ctx.strokeStyle = acc; ctx.lineWidth = 2; ctx.beginPath();
+    rs.forEach(function (v, i) { if (!isFinite(v)) return; var x = i * step, y = Yr(v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
+  }
+
+  /* --- ejercicio fractales dentro del módulo --- */
+  function vFx() {
+    if (!CM.fxInit || !G.f) { fStart(); CM.fxInit = true; }
+    var f = G.f, nMarks = Object.keys(f.marks).filter(function (k) { return f.marks[k]; }).length, c = cs();
+    var head = '<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:10px">' +
+      '<button data-a="jfmode" data-m="up" aria-pressed="' + (f.mode === 'up') + '"' + (f.checked ? ' disabled' : '') + '>▲ Techo</button>' +
+      '<button data-a="jfmode" data-m="dn" aria-pressed="' + (f.mode === 'dn') + '"' + (f.checked ? ' disabled' : '') + '>▼ Piso</button></div>' +
+      '<canvas class="cv" id="frcv" style="touch-action:manipulation;cursor:pointer" role="img" aria-label="Gráfico de 24 velas para marcar fractales"></canvas>' +
+      '<p class="muted" style="font-size:.82rem;margin:8px 0">Las 2 primeras y las 2 últimas velas (sombreadas) no pueden ser fractales.</p>';
+    if (!f.checked) return head + '<p class="mono" id="frcount" style="font-size:.85rem">Marcas: ' + nMarks + '</p><button class="btn" data-a="cfcheck">Comprobar</button>';
+    var r = f.res, pass = r.hits >= 3 && r.wrong <= 1;
+    return head + '<div class="card"><h2 style="margin:4px 0">' + r.hits + (r.hits === 1 ? ' acierto' : ' aciertos') + ' · ' + r.wrong + ' de más · ' + r.missed + ' sin marcar</h2>' +
+      '<p class="muted" style="margin:0 0 6px;font-size:.9rem">Verde: acertaste. Rojo: lo marcaste y no era. Naranja punteado: te lo salteaste.</p>' +
+      '<p class="' + (pass || c.ex.m7 ? 'ok-note' : 'down') + '" style="margin:0">' + (pass || c.ex.m7 ? 'Ejercicio aprobado.' : 'Todavía no alcanza. Necesitás 3 aciertos y no más de 1 error.') + '</p></div>' +
+      '<button class="btn' + (pass ? ' ghost' : '') + '" data-a="cfnew" style="margin-top:10px">Otra ronda</button>';
+  }
+
+  /* --- ejercicio reloj de sesiones --- */
+  var CLK_CH = [['Poné la hora en que abre la sesión de Asia (arranca el día de futuros).', 18], ['Poné la hora en que abre Londres.', 1], ['Poné la hora en que abre Nueva York.', 8]];
+  CM.clk = { h: 12, flags: {} };
+  function sessOf(h) { return (h >= 18 || h < 1) ? 'Asia' : (h < 8 ? 'Londres' : (h < 15 ? 'Nueva York' : 'Tramo final hasta el cierre')); }
+  function pad2(n) { return ('0' + n).slice(-2); }
+  function clkHtml() {
+    var h = CM.clk.h, order = [], i, cells = '';
+    for (i = 0; i < 24; i++) order.push((18 + i) % 24);
+    order.forEach(function (x) {
+      var s = sessOf(x), cl = s === 'Asia' ? 'as' : (s === 'Londres' ? 'lo' : (s === 'Nueva York' ? 'ny' : 'fi'));
+      cells += '<i class="' + cl + (x === h ? ' on' : '') + '" title="' + pad2(x) + ':00"></i>';
+    });
+    return '<div class="clkbar">' + cells + '</div><div class="clkleg"><span><i class="as"></i>Asia</span><span><i class="lo"></i>Londres</span><span><i class="ny"></i>Nueva York</span><span><i class="fi"></i>Tramo final</span></div>' +
+      '<div class="card" style="margin-top:10px"><p style="margin:0">Nueva York: <b>' + pad2(h) + ':00</b> · Argentina (invierno de EE.UU.): <b>' + pad2((h + 2) % 24) + ':00</b></p>' +
+      '<p class="muted" style="margin:6px 0 0">Sesión: <b>' + sessOf(h) + '</b>. Vela de 7H: <b>' + (h >= 18 || h < 1 ? '18 a 01' : (h < 8 ? '01 a 08' : (h < 15 ? '08 a 15' : 'ninguna (tramo corto)'))) + '</b>.</p></div>';
+  }
+  function vClock() {
+    var c = cs(), f = CM.clk.flags;
+    return '<div class="fld"><label for="cs_clk">Hora en Nueva York: <b id="cv_clk">' + pad2(CM.clk.h) + ':00</b></label><input id="cs_clk" type="range" min="0" max="23" step="1" value="' + CM.clk.h + '" data-cs="clk"></div>' +
+      '<div id="clkout">' + clkHtml() + '</div>' +
+      '<ul class="chal" id="clkch">' + CLK_CH.map(function (ch, i) { return '<li class="' + (f[i] || c.ex.m8 ? 'ok' : '') + '"><span class="ck">' + (f[i] || c.ex.m8 ? '✓' : '○') + '</span> ' + esc(ch[0]) + '</li>'; }).join('') + '</ul>';
+  }
+  function clkUpdate() {
+    var h = CM.clk.h, f = CM.clk.flags, c = cs();
+    CLK_CH.forEach(function (ch, i) { if (ch[1] === h) f[i] = true; });
+    var v = $('#cv_clk'); if (v) v.textContent = pad2(h) + ':00';
+    var o = $('#clkout'); if (o) o.innerHTML = clkHtml();
+    $$('#clkch li').forEach(function (li, i) { li.classList.toggle('ok', !!f[i]); li.querySelector('.ck').textContent = f[i] ? '✓' : '○'; });
+    if (CLK_CH.every(function (ch, i) { return f[i]; }) && !c.ex.m8) { c.ex.m8 = true; save(); checkModule('m8'); render(); }
+  }
+
+  actions.crpick = function (t) {
+    var tr = CM.rsi; if (!tr || tr.pick != null) return;
+    tr.pick = t.dataset.s;
+    if (tr.pick === rsiData(tr.seeds[tr.i]).zone) tr.ok++;
+    render();
+  };
+  actions.crnext = function () {
+    var tr = CM.rsi; if (!tr) return;
+    tr.i++; tr.pick = null;
+    if (tr.i >= tr.seeds.length) {
+      tr.over = true;
+      var c = cs();
+      if (tr.ok >= 4 && !c.ex.m6) { c.ex.m6 = true; save(); checkModule('m6'); }
+    }
+    render();
+  };
+  actions.crretry = function () { rsiNew(); render(); };
+  actions.cfcheck = function () {
+    if (!G.f || G.f.checked) return;
+    fCheck();
+    var r = G.f.res, c = cs();
+    if (!c.ex.m7 && r.hits >= 3 && r.wrong <= 1) { c.ex.m7 = true; save(); checkModule('m7'); }
+    render();
+  };
+  actions.cfnew = function () { fStart(); render(); };
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.cs === 'clk') { CM.clk.h = +t.value; clkUpdate(); }
+  });
+
+  /* ---------- Oro diario: solo compra contra comprar y mantener ---------- */
+  var OD = { live: null, info: '', loading: false, err: '', base: null, res: null };
+  var OD_STRATS = {
+    trend: ['Tendencia EMA 50/200', 'Comprás cuando el precio cierra sobre la EMA 200 y la EMA 50 está sobre la 200. Salís cuando se rompe alguna de las dos. Todo el capital adentro o afuera.'],
+    ema200: ['Solo sobre la EMA 200', 'Comprás mientras el precio cierra sobre la EMA 200 y salís cuando cierra abajo. Es más rápida y hace más operaciones.'],
+    pullR: ['Retroceso: EMA 200 + RSI + MACD', 'La estrategia del video, solo compra: tendencia sobre la EMA 200, RSI bajo 40 en las últimas 5 velas y MACD sobre su señal. Stop bajo el último mínimo, objetivo 2 R, arriesgando 1% por operación.'],
+    pull20: ['Retroceso a la EMA 20 (oro swing)', 'Comprás un retroceso a la EMA 20 con vela de rechazo y tendencia sobre la EMA 50. Stop 1,5 × ATR, objetivo 2 R, arriesgando 1% por operación.']
+  };
+  function odS() {
+    if (!S.od || typeof S.od !== 'object') S.od = {};
+    if (!OD_STRATS[S.od.strat]) S.od.strat = 'trend';
+    if ([0.1, 0.3, 0.6].indexOf(S.od.cost) < 0) S.od.cost = 0.3;
+    return S.od;
+  }
+  function odBase() {
+    if (OD.base) return OD.base;
+    var g = window.TPD && window.TPD.gld, out = [];
+    if (!g) return out;
+    var d0 = Date.UTC(+g.d0.slice(0, 4), +g.d0.slice(5, 7) - 1, +g.d0.slice(8, 10));
+    g.rows.forEach(function (r) { var t = d0 + r[0] * 864e5; out.push({ t: t, d: new Date(t).toISOString().slice(0, 10), o: r[1], h: r[2], l: r[3], c: r[4] }); });
+    OD.base = out; return out;
+  }
+  function odCandles() { return OD.live && OD.live.length ? OD.live : odBase(); }
+  function odFetch() {
+    OD.loading = true; OD.err = '';
+    var req; try { req = fetch('api/gold?symbol=GLD&interval=1d&range=20y'); } catch (e) { req = Promise.reject(e); }
+    Promise.resolve(req).then(function (r) {
+      return r.json().catch(function () { throw new Error('La respuesta no es válida (' + r.status + ')'); }).then(function (j) {
+        if (!r.ok || !j.candles || !j.candles.length) throw new Error(j && j.error ? j.error : 'Error ' + r.status);
+        return j;
+      });
+    }).then(function (j) {
+      var c = j.candles.slice().sort(function (x, y) { return x.t - y.t; });
+      if (j.partial) c.pop();
+      c = c.map(function (x) { return { t: x.t, d: new Date(x.t).toISOString().slice(0, 10), o: x.o, h: x.h, l: x.l, c: x.c }; });
+      if (c.length < 800) throw new Error('Llegaron muy pocas velas');
+      OD.live = c; OD.info = 'En vivo · GLD · actualizado ' + fdt(Date.now()) + ' · último dato ' + fdu(c[c.length - 1].t);
+    }).catch(function (e) {
+      OD.err = 'No pude traer datos en vivo (' + (e && e.message ? e.message : 'sin conexión') + '). Sigo con los datos incluidos.';
+    }).then(function () { OD.loading = false; if (cur.name === 'orodiario') render(); });
+  }
+  function odPct(v) { return isFinite(v) ? (v > 0 ? '+' : '') + nf(v, 0) + '%' : '–'; }
+  function vOroDia() {
+    var st = odS(), c = odCandles();
+    if (c.length < 400) return '<p>No hay datos suficientes.</p>';
+    var r = OD.res = E.goldCompare(c, { strat: st.strat, costSide: st.cost }), A = r.all, isR = !!r.rstats;
+    function sel(id, label, opts, val) { return '<div class="fld"><label for="' + id + '">' + label + '</label><select id="' + id + '" data-od="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>'; }
+    var beats = A.s.ret > A.bh.ret, safer = A.s.dd < A.bh.dd - 8, verdict;
+    if (isR) verdict = '<div class="callout warn"><b>Cómo leerlo:</b> esta estrategia arriesga solo 1% por operación y está invertida poco tiempo, por eso su curva rinde poco frente a mantener. Lo que importa es la <b>expectativa por operación</b>: ' + nf(r.rstats.exp, 2) + ' R con ' + r.trades + ' operaciones' + (r.rstats.exp > 0.1 ? ' (positiva, pero con pocas operaciones no alcanza para concluir).' : (r.rstats.exp > -0.05 ? ' (cerca de cero: sin ventaja visible).' : ' (negativa: perdió dinero).')) + '</div>';
+    else verdict = '<div class="callout ' + (beats ? 'good' : 'warn') + '"><b>Resultado:</b> ' + (beats ? 'le ganó a comprar y mantener en retorno' : 'NO le ganó a comprar y mantener en retorno') + ' (' + odPct(A.s.ret) + ' contra ' + odPct(A.bh.ret) + ') y ' + (safer ? 'redujo bastante la caída máxima (' + nf(A.s.dd, 0) + '% contra ' + nf(A.bh.dd, 0) + '%).' : 'casi no cambió la caída máxima (' + nf(A.s.dd, 0) + '% contra ' + nf(A.bh.dd, 0) + '%).') + '</div>';
+    var sig = '';
+    if (!isR) {
+      var s = r.status, since = c[s.since] ? fdu(c[s.since].t) : '–';
+      sig = '<div class="gsig"><span class="sigbadge ' + (s.inPos ? 'buy' : 'wait') + '">' + (s.inPos ? 'EN COMPRA' : 'AFUERA') + '</span><div><b>' + (s.inPos ? 'La regla estaría comprada' : 'La regla estaría afuera (en efectivo)') + '</b><div class="muted" style="font-size:.85rem">Desde ' + since + '. Cierre ' + nf(s.price, 2) + ' · EMA 50 ' + nf(s.ef, 2) + ' · EMA 200 ' + nf(s.es, 2) + '. Informativo: no es una recomendación.</div></div></div>';
+    }
+    var rows = r.periods.map(function (p) {
+      return '<tr><td>' + esc(p.name) + '</td><td class="' + cls(p.s.ret) + '">' + odPct(p.s.ret) + ' <small class="muted">(−' + nf(p.s.dd, 0) + '%)</small></td><td class="' + cls(p.bh.ret) + '">' + odPct(p.bh.ret) + ' <small class="muted">(−' + nf(p.bh.dd, 0) + '%)</small></td></tr>';
+    }).join('');
+    return '<p class="muted" style="margin-top:0">Probá reglas de <b>solo compra</b> sobre el ETF de oro GLD (el CEDEAR GLD de IOL lo replica) y compará siempre contra <b>comprar y mantener</b>.</p>' +
+      '<div class="grid2">' + sel('od_strat', 'Estrategia', Object.keys(OD_STRATS).map(function (k) { return [k, OD_STRATS[k][0]]; }), st.strat) +
+      sel('od_cost', 'Costo por operación', [[0.1, '0,1% (bajo)'], [0.3, '0,3% (medio)'], [0.6, '0,6% (alto)']], st.cost) + '</div>' +
+      '<p class="muted" style="font-size:.88rem;margin:4px 0 10px">' + esc(OD_STRATS[st.strat][1]) + '</p>' + sig +
+      '<h2>Precio y medias</h2><canvas class="cv gcv" id="odcv1" role="img" aria-label="Precio del GLD con EMA 50 y EMA 200"></canvas>' +
+      '<p class="gleg"><span><i style="background:' + css('--accent') + '"></i>EMA 50</span> <span><i style="background:' + css('--warn') + '"></i>EMA 200</span></p>' +
+      '<h2>Capital: estrategia contra mantener</h2><canvas class="cv" id="odcv2" role="img" aria-label="Curva de capital de la estrategia y de comprar y mantener"></canvas>' +
+      '<p class="gleg"><span><i style="background:' + css('--accent') + '"></i>Estrategia</span> <span><i style="background:' + css('--muted') + '"></i>Comprar y mantener</span></p>' + verdict +
+      '<div class="stats">' +
+      '<div class="stat"><div class="k">Retorno estrategia</div><div class="v ' + cls(A.s.ret) + '">' + odPct(A.s.ret) + '</div></div>' +
+      '<div class="stat"><div class="k">Retorno mantener</div><div class="v ' + cls(A.bh.ret) + '">' + odPct(A.bh.ret) + '</div></div>' +
+      '<div class="stat"><div class="k">Caída máxima estrategia</div><div class="v down">−' + nf(A.s.dd, 0) + '%</div></div>' +
+      '<div class="stat"><div class="k">Caída máxima mantener</div><div class="v down">−' + nf(A.bh.dd, 0) + '%</div></div>' +
+      '<div class="stat"><div class="k">Operaciones</div><div class="v">' + r.trades + (isFinite(r.winRate) ? ' · ' + nf(r.winRate, 0) + '% gan.' : '') + '</div></div>' +
+      '<div class="stat"><div class="k">' + (isR ? 'Expectativa' : 'Tiempo invertido') + '</div><div class="v">' + (isR ? sgn(r.rstats.exp, 2) + ' R' : nf(r.exposure, 0) + '%') + '</div></div></div>' +
+      '<h2>Por período</h2><table><thead><tr><th>Período</th><th>Estrategia</th><th>Mantener</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p class="muted" style="font-size:.8rem">Entre paréntesis, la caída máxima del período.</p>' +
+      '<h2>Datos</h2><p class="muted" style="font-size:.88rem;margin-top:0">' + esc(OD.live ? OD.info : 'Incluidos en la app: GLD de IOL desde ' + fdu(odBase()[0].t) + ' hasta ' + fdu(odBase()[odBase().length - 1].t) + ' (' + odBase().length + ' ruedas).') + '</p>' +
+      (OD.err ? '<div class="callout warn" role="status">' + esc(OD.err) + '</div>' : '') +
+      '<button class="btn ghost" data-a="odlive"' + (OD.loading ? ' disabled' : '') + '>' + (OD.loading ? 'Trayendo datos…' : 'Actualizar con datos en vivo') + '</button>' +
+      '<div class="callout warn" style="margin-top:14px"><b>Leelo con cuidado.</b> Se compra al abrir la rueda siguiente a la señal y el costo se descuenta en cada compra y venta (valor supuesto, no el de IOL). El oro vino en una suba larga y eso favorece a cualquier regla de compra; por eso se mide por períodos. El CEDEAR en pesos mezcla el oro con el dólar y puede diferir del GLD de EE.UU. Esto es educativo, no una recomendación de inversión.</div>';
+  }
+  function mOroDia() {
+    drawFn = function () {
+      var r = OD.res, c = odCandles(); if (!r) return;
+      var cv1 = $('#odcv1'), cv2 = $('#odcv2');
+      if (cv1) {
+        var cl = c.map(function (x) { return x.c; }), e50 = E.ema(cl, 50), e200 = E.ema(cl, 200), n = c.length, from = Math.max(0, n - 160);
+        drawCandles(cv1, c.slice(from), { h: 250, slots: 160, ema: e50.slice(from), ema2: e200.slice(from) });
+      }
+      if (cv2) drawEquity(cv2, [{ data: r.bh.slice(r.start), color: css('--muted'), w: 1.6 }, { data: r.curve.slice(r.start), color: css('--accent'), w: 2.2 }], { h: 220 });
+    };
+    drawFn();
+  }
+  ROUTES.orodiario = { t: 'Oro diario · solo compra', tab: 'practicar', up: 'practicar', v: vOroDia, m: mOroDia };
+  actions.odlive = function () { if (!OD.loading) { odFetch(); render(); } };
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.od === 'od_strat') { odS().strat = t.value; save(); render(); }
+    else if (t.dataset && t.dataset.od === 'od_cost') { odS().cost = parseFloat(t.value); save(); render(); }
   });
 
   /* ---------- arranque ---------- */

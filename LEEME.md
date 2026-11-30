@@ -1,20 +1,10 @@
-# Versión 5 · Curso interactivo
+# Trading Paso a Paso — v6
 
-Novedad: **Curso interactivo "Trading en práctica"** (botón en Inicio y en Aprender): 5 módulos con ejercicio interactivo (armar velas, calcular tamaño de posición, clasificar tendencias, expectativa, armar tu plan), quiz de 3 preguntas y certificado de finalización imprimible. Se suma una insignia y 30 XP por módulo. No cambia la API.
+Novedades v6
+- Curso: 3 módulos nuevos (6 RSI y MACD, 7 Fractales, 8 Sesiones y vela de 7H). Ahora son 8; el certificado pide los 8.
+- Practicar → "Oro diario: solo compra vs mantener": 4 reglas de solo compra sobre GLD (datos de IOL desde 2006) comparadas con comprar y mantener, por período y con costos ajustables. Botón de datos en vivo (usa api/gold).
+- Nuevo archivo: gld-data.js (datos del oro). api/gold.js ahora acepta GLD.
 
-Para actualizar: copiá TODOS los archivos de esta carpeta (incluida `api`) al repo, subilos a GitHub con "Upload files", esperá a que Vercel termine y abrí/cerrá la app dos veces.
-
----
-
-
-# Trading Paso a Paso (v3)
-
-Novedades:
-- **Practicar → Oro con EMA, RSI y MACD** y **Practicar → Nasdaq con EMA, RSI y MACD**: la estrategia del video de los
-  3 indicadores, con compra y venta, gráfico (velas, 4 EMAs, panel de RSI y panel de MACD), stop, objetivo y resultados.
-- La función `api/gold.js` ahora también trae el Nasdaq 100 y velas diarias.
-
-## Cómo actualizar tu app en Vercel
-1. Copiá TODO el contenido de esta carpeta sobre tu carpeta local (reemplazá los archivos, incluida la carpeta `api`).
-2. Subí los cambios a GitHub ("Add file" → "Upload files", arrastrá los archivos y la carpeta `api`; "Commit changes").
-3. Vercel publica solo en 1-2 minutos. Abrí la app en el celu y cerrala/abrila dos veces para que tome la versión nueva.
+Subir: GitHub → Add file → Upload files → arrastrar TODO el contenido (incluida la carpeta api) → Commit. Vercel despliega solo.
+Si no ves los cambios: cerrá y abrí la app (el service worker pasó a tpp-v6).
+Contenido educativo; no es recomendación de inversión.

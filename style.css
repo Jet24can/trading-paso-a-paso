@@ -325,3 +325,11 @@ dl.plan dd { margin: 0; font-weight: 600; text-align: right; }
 .cert { border: 2px solid var(--accent); border-radius: 16px; padding: 22px 18px; text-align: center; background: var(--surface); margin-top: 6px; }
 .cert h2 { font-family: var(--font-display); font-size: 1.6rem; margin: 6px 0 10px; }
 @media print { #tabs, #hdr, .noprint, .disc { display: none !important; } body { background: #fff; } }
+
+.clkbar { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; margin-top: 8px; }
+.clkbar i, .clkleg i { height: 26px; border-radius: 3px; display: block; opacity: .75; }
+.clkbar i.on { opacity: 1; outline: 2px solid var(--ink); outline-offset: 1px; }
+.as { background: #7438C4; } .lo { background: #0C7C83; } .ny { background: #2447D6; } .fi { background: #9A5E00; }
+.clkleg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: .8rem; color: var(--muted); }
+.clkleg span { display: inline-flex; align-items: center; gap: 6px; }
+.clkleg i { width: 14px; height: 14px; display: inline-block; }

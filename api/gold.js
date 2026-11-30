@@ -1,7 +1,7 @@
 /* Función de Vercel: trae velas del oro o del Nasdaq desde Yahoo Finance y las devuelve como JSON.
    Ejemplos: /api/gold?symbol=GC=F  (1 hora, 1 año)   /api/gold?symbol=^NDX&interval=1d&range=10y
    Yahoo no es una API oficial: si algún día cambia, la app sigue funcionando con datos simulados o con un CSV propio. */
-const SYMBOLS = ['GC=F', 'XAUUSD=X', '^NDX', 'NQ=F'];
+const SYMBOLS = ['GC=F', 'XAUUSD=X', '^NDX', 'NQ=F', 'GLD'];
 const RANGES = { '1h': ['3mo', '6mo', '1y', '2y'], '1d': ['5y', '10y', '20y', 'max'] };
 
 module.exports = async function handler(req, res) {
