@@ -244,6 +244,7 @@
       (next ? '<a class="btn" href="#leccion-' + next.id + '">' + (done ? 'Continuar: ' : 'Empezar: ') + esc(next.title) + '</a>' :
         '<p class="ok-note">Ya pasaste por todas las lecciones. Seguí practicando en demo.</p>') + '</section>' +
       '<a class="btn gamebtn" href="#juego"><span>Jugá y aprendé</span><small>Quiz, gráficos y fractales con puntos y rachas</small></a>' +
+      '<a class="btn ghost gamebtn" href="#curso"><span>Curso interactivo: Trading en práctica</span><small>5 módulos con ejercicios, quiz y certificado</small></a>' +
       '<h2>Tres niveles</h2><div class="levels">' + C.levels.map(levelCard).join('') + '</div>' +
       '<h2>Para practicar</h2><div class="tools">' +
       '<a class="tool" href="#oro"><b>Oro swing</b><span>Gráfico con EMAs, señales, stop y objetivo.</span></a>' +
@@ -257,7 +258,7 @@
 
   /* ---------- Aprender ---------- */
   function vAprender() {
-    return C.levels.map(function (lv) {
+    return '<a class="btn ghost gamebtn" href="#curso" style="margin-top:0"><span>Curso interactivo: Trading en práctica</span><small>5 módulos con ejercicios, quiz y certificado</small></a>' + C.levels.map(function (lv) {
       var p = levelProgress(lv.id), ls = lessonsOf(lv.id);
       return '<div class="lvl-head" style="--c:var(--lv' + lv.n + ')"><h2>' + esc(lv.name) + '</h2><span class="tag">Nivel ' + lv.n + ' · ' + p.done + '/' + p.total + '</span></div>' +
         '<p class="muted" style="margin:-4px 0 12px">' + esc(lv.desc) + '</p>' +
@@ -338,7 +339,8 @@
   /* ---------- Practicar ---------- */
   function vPracticar() {
     return '<div class="stack">' +
-      [['juego', 'Jugá y aprendé', 'Juegos cortos con puntos, niveles y racha: quiz, compra/venta/esperar sobre gráficos y cazador de fractales.'],
+      [['curso', 'Curso interactivo', 'Trading en práctica: 5 módulos con ejercicios interactivos, quiz y certificado de finalización.'],
+       ['juego', 'Jugá y aprendé', 'Juegos cortos con puntos, niveles y racha: quiz, compra/venta/esperar sobre gráficos y cazador de fractales.'],
        ['oro', 'Oro swing con gráfico', 'Tu estrategia con EMA 20/50: velas 1D y 4H, cuándo comprar o vender, stop, objetivo y resultado.'],
        ['oroind', 'Oro con EMA, RSI y MACD', 'La estrategia del video de los 3 indicadores, con compra y venta, gráfico, stop y objetivo.'],
        ['nasdaq', 'Nasdaq con EMA, RSI y MACD', 'La misma estrategia aplicada al Nasdaq 100, con gráfico diario o de 4 horas.'],
@@ -1617,7 +1619,8 @@
     { id: 'quizperf', t: 'Quiz perfecto', d: '10 de 10 en el quiz.' },
     { id: 'hawk', t: 'Ojo de halcón', d: 'Encontrá todos los fractales sin errores.' },
     { id: 'patient', t: 'Paciente', d: 'Esperá a tiempo 3 veces en el duelo.' },
-    { id: 'method', t: 'Con la tendencia', d: 'Seguí el método 10 veces en el duelo.' }
+    { id: 'method', t: 'Con la tendencia', d: 'Seguí el método 10 veces en el duelo.' },
+    { id: 'course', t: 'Curso completo', d: 'Terminá el curso Trading en práctica.' }
   ];
   function gs() {
     var g = S.game;
@@ -1641,7 +1644,7 @@
     var g = gs();
     function got(id, cond) { if (cond && !g.badges[id]) { g.badges[id] = dayStr(); G.fresh.push(id); } }
     got('first', g.played >= 1); got('streak3', g.streak >= 3); got('lvl2', g.xp >= 100); got('lvl4', g.xp >= 300);
-    got('quizperf', !!g.perfectQuiz); got('hawk', !!g.hawk); got('patient', g.waits >= 3); got('method', g.method >= 10);
+    got('quizperf', !!g.perfectQuiz); got('hawk', !!g.hawk); got('patient', g.waits >= 3); got('method', g.method >= 10); got('course', courseDone());
   }
   function award(n) { var g = gs(); touchDay(); g.xp += n; checkBadges(); save(); return n; }
   function finished(game, score) {
@@ -1941,6 +1944,357 @@
     if (G.f.marks[key]) delete G.f.marks[key]; else G.f.marks[key] = true;
     drawFractal();
     var el = $('#frcount'); if (el) el.textContent = 'Marcas: ' + Object.keys(G.f.marks).length;
+  });
+
+  /* ---------- Curso interactivo: Trading en práctica ---------- */
+  var CURSO = [
+    { id: 'm1', t: 'Leer una vela', mins: 8, ex: 'candle',
+      intro: ['Cada vela resume un período con **cuatro precios**: apertura, máximo, mínimo y cierre.',
+        'El **cuerpo** va de la apertura al cierre. Las **mechas** muestran hasta dónde llegó el precio y volvió.',
+        'Si cierra por encima de donde abrió, es **alcista**. Si cierra por debajo, es **bajista**. Una mecha larga indica rechazo: el precio fue hasta ahí y no se quedó.'],
+      exTitle: 'Armá velas con los controles', exIntro: 'Mové los controles hasta cumplir los tres desafíos. Fijate cómo cambian el cuerpo y las mechas.',
+      quiz: [
+        { q: 'Una vela con mecha inferior larga y cuerpo chico arriba indica…', o: ['Que los compradores rechazaron los precios bajos', 'Que el precio no se movió', 'Que va a bajar seguro', 'Que hay un error de datos'], a: 0, why: 'El precio cayó, pero fue empujado de vuelta hacia arriba. Es rechazo de precios bajos, no una garantía de suba.' },
+        { q: '¿Cuándo una vela es alcista?', o: ['Cuando el cierre está por encima de la apertura', 'Cuando tiene mecha arriba', 'Cuando el máximo es el más alto del día', 'Cuando es verde y chica'], a: 0, why: 'Solo cuenta cómo cerró respecto de dónde abrió.' },
+        { q: 'Una doji (apertura y cierre casi iguales) suele mostrar…', o: ['Indecisión entre compradores y vendedores', 'Una suba fuerte', 'Una baja fuerte', 'Que el mercado cerró'], a: 0, why: 'Ni unos ni otros ganaron el período. Importa más el contexto donde aparece.' }
+      ] },
+    { id: 'm2', t: 'Cuánto arriesgar', mins: 8, ex: 'size',
+      intro: ['Lo primero en trading no es cuánto ganar, es **cuánto estás dispuesto a perder** en cada operación.',
+        'Regla simple: arriesgá **1% del capital o menos**. El tamaño sale de una fórmula: **unidades = (capital × riesgo%) ÷ distancia al stop**.',
+        'Ejemplo: capital 10.000, riesgo 1% = 100. Stop a 20 de distancia → 100 ÷ 20 = **5 unidades**. Si te saca el stop, perdés 100, ni más ni menos.'],
+      exTitle: 'Calculá el tamaño de la posición', exIntro: 'Acertá 3 cálculos. Podés usar la calculadora del teléfono.',
+      quiz: [
+        { q: 'Si el stop está al doble de distancia y querés arriesgar lo mismo, ¿qué hacés?', o: ['Compro la mitad de unidades', 'Compro el doble', 'Compro lo mismo', 'Muevo el stop más cerca sin pensar'], a: 0, why: 'La pérdida es unidades × distancia. Si la distancia se duplica, las unidades bajan a la mitad.' },
+        { q: '¿Cuándo se define el stop?', o: ['Antes de entrar', 'Cuando la operación va mal', 'Al día siguiente', 'No hace falta'], a: 0, why: 'Si lo definís después, decide la emoción y no el plan.' },
+        { q: 'Con 10 pérdidas seguidas arriesgando 1% cada una, perdés aproximadamente…', o: ['10% del capital', '50% del capital', '1% del capital', 'Todo el capital'], a: 0, why: 'Cerca de 10% (algo menos, porque cada pérdida es sobre un capital que ya bajó). Con 10% por operación, estarías casi sin capital.' }
+      ] },
+    { id: 'm3', t: 'Tendencia y medias móviles', mins: 10, ex: 'trend',
+      intro: ['Una **EMA** es un promedio del precio que le da más peso a lo reciente. La EMA 20 sigue más de cerca; la EMA 50 es más lenta.',
+        '**Tendencia alcista:** la EMA 20 está sobre la EMA 50 y las dos suben. **Bajista:** la 20 está bajo la 50 y las dos bajan.',
+        'Si están pegadas, planas o se cruzan seguido, **no hay tendencia clara** y lo más inteligente suele ser esperar.'],
+      exTitle: 'Clasificá 5 gráficos', exIntro: 'Línea azul: EMA 20. Línea naranja: EMA 50. Elegí la opción correcta en cada gráfico. Necesitás 4 de 5.',
+      quiz: [
+        { q: 'EMA 20 y EMA 50 pegadas y casi planas. ¿Qué lectura es mejor?', o: ['Sin tendencia clara: esperar', 'Comprar fuerte', 'Vender fuerte', 'Cambiar de activo en el acto'], a: 0, why: 'Sin dirección, las señales de tendencia fallan con frecuencia.' },
+        { q: 'EMA 20 bajo la EMA 50 y las dos bajando indica…', o: ['Tendencia bajista', 'Tendencia alcista', 'Rango lateral', 'Que hay que comprar'], a: 0, why: 'Es la lectura bajista de este método.' },
+        { q: 'La EMA, comparada con una media simple, reacciona…', o: ['Más rápido a los cambios recientes', 'Más lento', 'Igual', 'Solo cuando hay volumen'], a: 0, why: 'Pondera más los últimos precios, por eso es más sensible.' }
+      ] },
+    { id: 'm4', t: 'Ganar acertando poco', mins: 8, ex: 'expect',
+      intro: ['**R** es lo que arriesgás en una operación. Si el stop está a 1 R y el objetivo a 2 R, ganás 2 R o perdés 1 R.',
+        'La **expectativa** es lo que esperás ganar en promedio por operación: **% de aciertos × ganancia en R − % de errores × 1**.',
+        'Acertar mucho no alcanza: importa también cuánto ganás cuando acertás y cuánto perdés cuando errás.'],
+      exTitle: 'Mové los controles y mirá la expectativa', exIntro: 'Resolvé los dos desafíos para ver que el porcentaje de aciertos, solo, no dice nada.',
+      quiz: [
+        { q: '40% de aciertos, ganás 2 R y perdés 1 R. ¿Cuál es la expectativa?', o: ['+0,2 R por operación', '−0,2 R por operación', '0 R', '+1 R'], a: 0, why: '0,4 × 2 − 0,6 × 1 = 0,8 − 0,6 = +0,2 R.' },
+        { q: '70% de aciertos pero ganás 0,3 R y perdés 1 R. ¿Conviene?', o: ['No: la expectativa es negativa', 'Sí, 70% es mucho', 'Es exactamente cero', 'Depende del activo'], a: 0, why: '0,7 × 0,3 − 0,3 × 1 = 0,21 − 0,3 = −0,09 R por operación.' },
+        { q: '¿Por qué 20 operaciones no alcanzan para juzgar un método?', o: ['La suerte pesa demasiado con pocos datos', 'Porque el mercado cierra', 'Porque los indicadores fallan', 'Sí alcanzan'], a: 0, why: 'Con pocas operaciones una buena o mala racha es puro azar. Se miden cientos.' }
+      ] },
+    { id: 'm5', t: 'Armá tu plan', mins: 10, ex: 'plan',
+      intro: ['Un plan es un conjunto de **reglas escritas antes** de operar: qué, cuándo, cuánto y dónde salir.',
+        'Un buen plan es simple y medible. Sin plan, cada decisión la toma la emoción del momento.',
+        'Antes de cambiar una regla, esperá a tener muchas operaciones medidas. No la cambies en medio de una mala racha.'],
+      exTitle: 'Armá tu plan con opciones', exIntro: 'Elegí cada opción. El plan te avisa si hay algo riesgoso.',
+      quiz: [
+        { q: 'El CEDEAR GLD solo opera en horario de bolsa. ¿Qué estrategia encaja mejor?', o: ['Gráfico diario (swing)', 'Velas de 4 horas todo el día', 'Scalping de madrugada', 'Cualquiera'], a: 0, why: 'Fuera del horario no hay operaciones, y entre un día y otro hay saltos. El diario es lo más compatible.' },
+        { q: '¿Para qué sirve el diario de operaciones?', o: ['Para medir resultados y detectar errores repetidos', 'Para recordar el precio', 'Para impresionar', 'No sirve'], a: 0, why: 'Sin registro no se puede medir ni corregir nada.' },
+        { q: 'Tu método pierde 3 veces seguidas. ¿Qué hacés?', o: ['Sigo el plan hasta tener suficientes datos', 'Cambio todo de inmediato', 'Duplico el riesgo para recuperar', 'Lo abandono'], a: 0, why: 'Tres pérdidas seguidas son normales. Decidir con tan pocos datos es seguir al ruido.' }
+      ] }
+  ];
+  var CM = { candle: { o: 40, h: 75, l: 20, c: 65, flags: {} }, size: null, trend: null, exp: { w: 50, rr: 1, flags: {} }, plan: {}, quiz: {} };
+  function cs() {
+    var c = S.course;
+    if (!c || typeof c !== 'object') c = S.course = {};
+    c.ex = c.ex || {}; c.quiz = c.quiz || {}; c.done = c.done || {}; c.name = c.name || ''; c.plan = c.plan || {};
+    return c;
+  }
+  function modById(id) { return CURSO.filter(function (m) { return m.id === id; })[0]; }
+  function courseDone() { var c = cs(); return CURSO.every(function (m) { return c.done[m.id]; }); }
+  function checkModule(id) {
+    var c = cs();
+    if (c.done[id]) return;
+    if (c.ex[id] && (c.quiz[id] || 0) >= 2) {
+      c.done[id] = dayStr();
+      award(30); save();
+    }
+  }
+
+  /* --- ejercicio 1: constructor de velas --- */
+  function cdesc(k) {
+    var hi = Math.max(k.h, k.o, k.c), lo = Math.min(k.l, k.o, k.c), rng = Math.max(1, hi - lo), body = Math.abs(k.c - k.o);
+    var up = hi - Math.max(k.o, k.c), dn = Math.min(k.o, k.c) - lo;
+    var dir = body / rng < 0.1 ? 'doji (indecisión)' : (k.c > k.o ? 'alcista' : 'bajista');
+    var cuerpo = body / rng > 0.6 ? 'cuerpo grande' : (body / rng > 0.25 ? 'cuerpo mediano' : 'cuerpo chico');
+    return { hi: hi, lo: lo, rng: rng, body: body, up: up, dn: dn, dir: dir,
+      txt: 'Vela ' + dir + ', ' + cuerpo + '. Mecha superior ' + (up / rng >= 0.4 ? 'larga' : (up / rng >= 0.1 ? 'corta' : 'casi nula')) + ', inferior ' + (dn / rng >= 0.4 ? 'larga' : (dn / rng >= 0.1 ? 'corta' : 'casi nula')) + '.' };
+  }
+  var CANDLE_CH = [
+    ['Una vela alcista con mecha inferior larga y cuerpo chico (martillo).', function (k, d) { return k.c > k.o && d.dn / d.rng >= 0.4 && d.body / d.rng <= 0.4 && d.rng >= 20; }],
+    ['Una vela bajista con cuerpo grande y mechas casi nulas.', function (k, d) { return k.c < k.o && d.body / d.rng >= 0.8 && d.rng >= 20; }],
+    ['Una doji: apertura y cierre casi iguales, con mechas visibles.', function (k, d) { return d.body / d.rng <= 0.1 && d.rng >= 20; }]
+  ];
+  function candleUpdate() {
+    var k = CM.candle, d = cdesc(k), fl = CM.candle.flags, c = cs();
+    CANDLE_CH.forEach(function (ch, i) { if (ch[1](k, d)) fl[i] = true; });
+    if (CANDLE_CH.every(function (ch, i) { return fl[i]; }) && !c.ex.m1) { c.ex.m1 = true; save(); checkModule('m1'); render(); return; }
+    var t = $('#cdesc'); if (t) t.textContent = d.txt;
+    $$('#cchal li').forEach(function (li, i) { li.classList.toggle('ok', !!fl[i]); li.querySelector('.ck').textContent = fl[i] ? '✓' : '○'; });
+    var st = $('#cstat'); if (st) st.hidden = !c.ex.m1;
+    drawBuilder();
+  }
+  function drawBuilder() {
+    var cv = $('#ccv'); if (!cv) return;
+    var g = setupCanvas(cv, 240); if (!g) return;
+    var ctx = g.ctx, w = g.w, h = g.h, k = CM.candle, d = cdesc(k), up = css('--up'), dn = css('--down'), ln = css('--line'), mut = css('--muted'), ink = css('--ink');
+    function Y(v) { return 14 + (100 - v) / 100 * (h - 28); }
+    ctx.strokeStyle = ln; ctx.lineWidth = 1;
+    for (var i = 0; i <= 4; i++) { var y = 14 + (h - 28) * i / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    var x = w * 0.36, col = k.c >= k.o ? up : dn;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, Y(d.hi)); ctx.lineTo(x, Y(d.lo)); ctx.stroke();
+    ctx.fillRect(x - 24, Y(Math.max(k.o, k.c)), 48, Math.max(2, Y(Math.min(k.o, k.c)) - Y(Math.max(k.o, k.c))));
+    ctx.font = '12px "JetBrains Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle';
+    var items = [['máximo', d.hi], ['cierre', k.c], ['apertura', k.o], ['mínimo', d.lo]], lastY = -99;
+    items.sort(function (a, b) { return Y(a[1]) - Y(b[1]); }).forEach(function (it) {
+      var yy = Y(it[1]); if (yy - lastY < 15) yy = lastY + 15; lastY = yy;
+      ctx.strokeStyle = mut; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 28, Y(it[1])); ctx.lineTo(w * 0.62, yy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = ink; ctx.fillText(it[0] + ' ' + Math.round(it[1]), w * 0.63, yy);
+    });
+  }
+  function vCandle() {
+    var k = CM.candle, c = cs();
+    function sl(key, label) { return '<div class="fld"><label for="cs_' + key + '">' + label + ': <b id="cv_' + key + '">' + k[key] + '</b></label><input id="cs_' + key + '" type="range" min="0" max="100" step="1" value="' + k[key] + '" data-cs="candle" data-k="' + key + '"></div>'; }
+    return '<canvas class="cv" id="ccv" role="img" aria-label="Vela que se arma con los controles"></canvas>' +
+      '<p class="muted" id="cdesc" style="margin:8px 0">' + esc(cdesc(k).txt) + '</p>' +
+      '<div class="grid2">' + sl('o', 'Apertura') + sl('c', 'Cierre') + sl('h', 'Máximo') + sl('l', 'Mínimo') + '</div>' +
+      '<p class="muted" style="font-size:.82rem;margin:2px 0 8px">El máximo y el mínimo se ajustan solos si quedan dentro del cuerpo.</p>' +
+      '<ul class="chal" id="cchal">' + CANDLE_CH.map(function (ch, i) { return '<li class="' + (CM.candle.flags[i] || c.ex.m1 ? 'ok' : '') + '"><span class="ck">' + (CM.candle.flags[i] || c.ex.m1 ? '✓' : '○') + '</span> ' + esc(ch[0]) + '</li>'; }).join('') + '</ul>';
+  }
+
+  /* --- ejercicio 2: tamaño de la posición --- */
+  function sizeNew() {
+    var caps = [4000, 5000, 8000, 10000, 20000], risks = [0.5, 1, 2], dists = [5, 8, 10, 20, 25, 40];
+    var cap = caps[Math.floor(Math.random() * caps.length)], risk = risks[Math.floor(Math.random() * risks.length)], dist = dists[Math.floor(Math.random() * dists.length)];
+    CM.size = { cap: cap, risk: risk, dist: dist, ans: cap * risk / 100 / dist, ok: CM.size ? CM.size.ok : 0, msg: '', done: false };
+  }
+  function vSize() {
+    if (!CM.size) sizeNew();
+    var s = CM.size, c = cs();
+    return '<div class="card"><p style="margin:0 0 6px">Capital <b>$' + nf(s.cap, 0) + '</b>. Arriesgás <b>' + nf(s.risk, 1) + '%</b>. El stop está a <b>' + nf(s.dist, 0) + '</b> de distancia del precio de entrada.</p>' +
+      '<p class="muted" style="margin:0">¿Cuántas unidades comprás? (aciertos: ' + Math.min(3, s.ok) + ' de 3)</p></div>' +
+      (s.msg ? '<div class="callout" role="status">' + s.msg + '</div>' : '') +
+      (s.done ? '<button class="btn" data-a="csnew">Otro cálculo</button>' :
+        '<div class="fld" style="margin-top:10px"><label for="cs_ans">Tu respuesta (unidades)</label><input id="cs_ans" type="number" inputmode="decimal" step="any"></div><button class="btn" data-a="cssend">Comprobar</button>') +
+      (c.ex.m2 ? '<p class="ok-note" style="margin-top:10px">Ejercicio completo.</p>' : '');
+  }
+
+  /* --- ejercicio 3: clasificar tendencias --- */
+  function trendSeeds() {
+    var out = [], want = ['up', 'down', 'flat', 'up', 'down'], s = Math.floor(Math.random() * 5e5) + 1, tries = 0;
+    for (var i = 0; i < want.length; i++) {
+      for (; tries < 4000; s++, tries++) {
+        var r = E.duelRound(s), a = Math.abs(r.gapAtr);
+        if (r.trend === want[i] && ((want[i] !== 'flat' && a > 0.8) || (want[i] === 'flat' && a < 0.15))) { out.push(s++); break; }
+      }
+    }
+    return shuffled(out);
+  }
+  function trendNew() { CM.trend = { seeds: trendSeeds(), i: 0, ok: 0, pick: null, over: false }; }
+  var TR_TXT = { up: 'alcista', down: 'bajista', flat: 'sin tendencia clara' };
+  function vTrend() {
+    if (!CM.trend) trendNew();
+    var t = CM.trend, c = cs(), n = t.seeds.length;
+    if (t.over) {
+      var ok = t.ok >= 4;
+      return '<div class="card"><h2 style="margin:0">' + t.ok + ' de ' + n + '</h2><p class="muted" style="margin:6px 0 0">' + (ok ? 'Aprobado. Ya leés tendencias con EMAs.' : 'Necesitás 4. Repasá la regla y probá de nuevo.') + '</p></div>' +
+        '<button class="btn' + (ok ? ' ghost' : '') + '" data-a="ctretry" style="margin-top:10px">' + (ok ? 'Practicar otra vez' : 'Reintentar') + '</button>';
+    }
+    var r = E.duelRound(t.seeds[t.i]);
+    return '<div class="gbar"><span class="mono">Gráfico ' + (t.i + 1) + ' de ' + n + '</span><span class="mono">Aciertos ' + t.ok + '</span></div>' +
+      '<p class="muted" style="font-size:.85rem;margin:0 0 8px"><span class="lg a">▬</span> EMA 20 &nbsp; <span class="lg w">▬</span> EMA 50</p>' +
+      '<canvas class="cv" id="ctcv" role="img" aria-label="Gráfico con EMA 20 y EMA 50"></canvas>' +
+      (t.pick == null
+        ? '<div class="stack" style="margin-top:10px"><button class="btn buy" data-a="ctpick" data-s="up">Tendencia alcista</button><button class="btn sell" data-a="ctpick" data-s="down">Tendencia bajista</button><button class="btn ghost" data-a="ctpick" data-s="flat">Sin tendencia clara</button></div>'
+        : '<div class="callout" role="status" style="margin-top:10px">' + (t.pick === r.trend ? '<b>Correcto.</b> ' : '<b>No era esa.</b> ') + 'Era <b>' + TR_TXT[r.trend] + '</b>. ' +
+          (r.trend === 'flat' ? 'Las dos EMAs están pegadas o sin rumbo.' : 'La EMA 20 está ' + (r.trend === 'up' ? 'sobre' : 'bajo') + ' la EMA 50 y las dos ' + (r.trend === 'up' ? 'suben' : 'bajan') + '.') + '</div>' +
+          '<button class="btn" data-a="ctnext">' + (t.i === n - 1 ? 'Ver resultado' : 'Siguiente') + '</button>');
+  }
+  function drawTrend() {
+    var cv = $('#ctcv'), t = CM.trend; if (!cv || !t || t.over) return;
+    var r = E.duelRound(t.seeds[t.i]);
+    drawCandles(cv, r.shown.slice(25), { h: 240, slots: 45, ema: r.e20.slice(25), ema2: r.e50.slice(25) });
+  }
+
+  /* --- ejercicio 4: expectativa --- */
+  function expVal() { var e = CM.exp, w = e.w / 100; return w * e.rr - (1 - w); }
+  var EXP_CH = [
+    ['Encontrá una combinación con 40% de aciertos o menos y expectativa positiva (más de +0,1 R).', function (e, x) { return e.w <= 40 && x > 0.1; }],
+    ['Encontrá una con 60% de aciertos o más y expectativa negativa.', function (e, x) { return e.w >= 60 && x < 0; }]
+  ];
+  function expUpdate() {
+    var e = CM.exp, x = expVal(), c = cs();
+    EXP_CH.forEach(function (ch, i) { if (ch[1](e, x)) e.flags[i] = true; });
+    if (EXP_CH.every(function (ch, i) { return e.flags[i]; }) && !c.ex.m4) { c.ex.m4 = true; save(); checkModule('m4'); render(); return; }
+    var el = $('#cexp');
+    if (el) {
+      el.className = 'bigexp ' + (x > 0.005 ? 'up' : (x < -0.005 ? 'down' : ''));
+      el.textContent = sgn(x, 2) + ' R por operación';
+    }
+    var sw = $('#cexpsum'); if (sw) sw.textContent = 'En 100 operaciones esperás ' + sgn(x * 100, 0) + ' R en total (si el método se mantiene).';
+    $$('#cexpch li').forEach(function (li, i) { li.classList.toggle('ok', !!e.flags[i]); li.querySelector('.ck').textContent = e.flags[i] ? '✓' : '○'; });
+  }
+  function vExpect() {
+    var e = CM.exp, x = expVal(), c = cs();
+    return '<div class="card" style="text-align:center"><div class="bigexp ' + (x > 0.005 ? 'up' : (x < -0.005 ? 'down' : '')) + '" id="cexp">' + sgn(x, 2) + ' R por operación</div>' +
+      '<p class="muted mono" id="cexpsum" style="font-size:.85rem;margin:6px 0 0">En 100 operaciones esperás ' + sgn(x * 100, 0) + ' R en total (si el método se mantiene).</p></div>' +
+      '<div class="fld" style="margin-top:10px"><label for="cs_w">Porcentaje de aciertos: <b id="cv_w">' + e.w + '%</b></label><input id="cs_w" type="range" min="5" max="95" step="5" value="' + e.w + '" data-cs="exp" data-k="w"></div>' +
+      '<div class="fld"><label for="cs_rr">Ganancia cuando acertás (en R; perdés 1 R cuando errás): <b id="cv_rr">' + nf(e.rr, 1) + '</b></label><input id="cs_rr" type="range" min="0.2" max="4" step="0.1" value="' + e.rr + '" data-cs="exp" data-k="rr"></div>' +
+      '<ul class="chal" id="cexpch">' + EXP_CH.map(function (ch, i) { return '<li class="' + (e.flags[i] || c.ex.m4 ? 'ok' : '') + '"><span class="ck">' + (e.flags[i] || c.ex.m4 ? '✓' : '○') + '</span> ' + esc(ch[0]) + '</li>'; }).join('') + '</ul>';
+  }
+
+  /* --- ejercicio 5: plan --- */
+  var PLAN_OPTS = {
+    inst: ['Instrumento', [['oro', 'Oro (futuros o spot)'], ['gld', 'CEDEAR GLD (IOL)'], ['nasdaq', 'Nasdaq 100']]],
+    tf: ['Temporalidad', [['1d', 'Diario (1D)'], ['4h', '4 horas (4H)'], ['1h', '1 hora (1H)']]],
+    entry: ['Entrada', [['pull', 'Retroceso a la EMA, a favor de la tendencia'], ['break', 'Ruptura de máximos'], ['cross', 'Cruce de EMAs']]],
+    risk: ['Riesgo por operación', [['0.5', '0,5%'], ['1', '1%'], ['2', '2%'], ['5', '5%']]],
+    stop: ['Stop', [['atr', '1,5 × ATR'], ['swing', 'Bajo el último mínimo'], ['none', 'Sin stop']]]
+  };
+  function planCheck(p) {
+    var msgs = [], bad = false, full = Object.keys(PLAN_OPTS).every(function (k) { return p[k]; });
+    if (p.stop === 'none') { msgs.push(['down', 'Sin stop no hay plan: una sola mala operación puede arruinarte. Elegí uno.']); bad = true; }
+    if (p.risk === '5') { msgs.push(['down', 'Arriesgar 5% por operación es demasiado: pocas pérdidas seguidas te dejan sin capital.']); bad = true; }
+    if (p.risk === '2') msgs.push(['warn', '2% es el máximo razonable para empezar. Con 1% o menos dormís mejor.']);
+    if (p.inst === 'gld' && (p.tf === '4h' || p.tf === '1h')) msgs.push(['warn', 'El CEDEAR GLD solo opera en horario de bolsa. El gráfico diario encaja mejor.']);
+    if (p.entry === 'cross') msgs.push(['warn', 'El cruce de EMAs llega tarde y falla seguido en lateral. Probalo en el Backtester antes.']);
+    if (full && !bad) msgs.push(['up', 'Plan consistente. Ahora hay que medirlo: pasalo por el Backtester o el Simulador.']);
+    return { msgs: msgs, bad: bad, full: full, ok: full && !bad };
+  }
+  function planSummary() {
+    var p = cs().plan, r = planCheck(p);
+    function lab(k) { var o = PLAN_OPTS[k][1].filter(function (x) { return x[0] === p[k]; })[0]; return o ? o[1] : '—'; }
+    return '<div class="card"><span class="eyebrow">Mi plan</span><dl class="plan">' + Object.keys(PLAN_OPTS).map(function (k) { return '<div><dt>' + PLAN_OPTS[k][0] + '</dt><dd>' + esc(lab(k)) + '</dd></div>'; }).join('') + '</dl></div>' +
+      r.msgs.map(function (m) { return '<div class="callout ' + (m[0] === 'down' ? 'warn' : '') + '" role="status">' + esc(m[1]) + '</div>'; }).join('');
+  }
+  function vPlan2() {
+    var p = cs().plan;
+    return Object.keys(PLAN_OPTS).map(function (k) {
+      return '<div class="fld"><label for="cp_' + k + '">' + PLAN_OPTS[k][0] + '</label><select id="cp_' + k + '" data-cs="plan" data-k="' + k + '"><option value="">Elegí…</option>' +
+        PLAN_OPTS[k][1].map(function (o) { return '<option value="' + o[0] + '"' + (p[k] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+    }).join('') + '<div id="cplansum">' + planSummary() + '</div>';
+  }
+  function planUpdate() {
+    var c = cs(), r = planCheck(c.plan);
+    var el = $('#cplansum'); if (el) el.innerHTML = planSummary();
+    if (r.ok && !c.ex.m5) { c.ex.m5 = true; save(); checkModule('m5'); render(); }
+    else save();
+  }
+
+  /* --- vistas del curso --- */
+  function vCurso() {
+    var c = cs(), nDone = CURSO.filter(function (m) { return c.done[m.id]; }).length, pct = Math.round(nDone / CURSO.length * 100);
+    var next = CURSO.filter(function (m) { return !c.done[m.id]; })[0];
+    return '<section class="intro"><span class="eyebrow">Curso interactivo</span><h1>Trading en práctica</h1>' +
+      '<p class="muted">5 módulos cortos. En cada uno aprendés una idea, la probás con un ejercicio interactivo y la comprobás con 3 preguntas.</p>' +
+      '<div class="bar big"><i style="width:' + pct + '%"></i></div><p class="muted mono" style="font-size:.82rem">' + nDone + ' de ' + CURSO.length + ' módulos · ' + pct + '%</p>' +
+      (next ? '<a class="btn" href="#modulo-' + next.id + '">' + (nDone ? 'Continuar: ' : 'Empezar: ') + esc(next.t) + '</a>' : '') + '</section>' +
+      '<h2>Módulos</h2>' + CURSO.map(function (m, i) {
+        var d = !!c.done[m.id], st = c.ex[m.id] ? (d ? '' : 'falta el quiz') : '';
+        return '<a class="les' + (d ? ' done' : '') + '" href="#modulo-' + m.id + '" style="--c:var(--lv' + (i < 2 ? 1 : (i < 4 ? 2 : 3)) + ')"><span class="n">' + (d ? '✓' : (i + 1)) + '</span><span class="t">' + esc(m.t) + '<small>' + m.mins + ' min · ejercicio interactivo</small></span><span class="s">' + st + '</span></a>';
+      }).join('') + vCert() +
+      '<p class="disc">Curso educativo. No es recomendación de inversión ni te habilita para operar con dinero real. Operar implica riesgo de perder capital.</p>';
+  }
+  function vCert() {
+    var c = cs();
+    if (!courseDone()) return '<div class="note"><span class="lbl">Certificado</span><p style="margin:0">Completá los 5 módulos para obtener tu certificado de finalización.</p></div>';
+    var last = CURSO.map(function (m) { return c.done[m.id]; }).sort().pop();
+    return '<h2>Tu certificado</h2><div class="fld noprint"><label for="cert_name">Tu nombre</label><input id="cert_name" type="text" maxlength="60" value="' + esc(c.name) + '" data-cs="name" autocomplete="name"></div>' +
+      '<div class="cert"><span class="eyebrow">Certificado de finalización</span><h2 id="cert_who">' + esc(c.name || 'Tu nombre') + '</h2>' +
+      '<p>completó el curso interactivo <b>Trading en práctica</b> (5 módulos con ejercicios y evaluación) de la app Trading Paso a Paso.</p><p class="mono" style="font-size:.82rem">Fecha: ' + esc(last) + '</p>' +
+      '<p class="muted" style="font-size:.78rem;margin:0">Constancia educativa de autoevaluación.</p></div>' +
+      '<button class="btn ghost noprint" data-a="cprint" style="margin-top:10px">Imprimir o guardar como PDF</button>';
+  }
+  function cquizHtml(m) {
+    var c = cs(), ans = 0, okn = 0;
+    var qs = m.quiz.map(function (q, i) {
+      var key = m.id + ':' + i, pick = CM.quiz[key];
+      if (pick != null) { ans++; if (pick === q.a) okn++; }
+      return '<div class="q"><div class="qt">' + esc(q.q) + '</div>' + stableOptions(q).map(function (o) {
+        var cl = '';
+        if (pick != null) { if (o.i === q.a) cl = ' ok'; else if (o.i === pick) cl = ' bad'; }
+        return '<button class="opt' + cl + '" data-a="cqans" data-m="' + m.id + '" data-q="' + i + '" data-o="' + o.i + '"' + (pick != null ? ' disabled' : '') + '>' + esc(o.t) + '</button>';
+      }).join('') + (pick != null ? '<p class="why">' + esc(q.why) + '</p>' : '') + '</div>';
+    }).join('');
+    var res = ans === m.quiz.length ? '<p class="' + (okn >= 2 ? 'ok-note' : 'down') + '">' + (okn >= 2 ? 'Aprobaste con ' + okn + ' de ' + m.quiz.length + '.' : 'Sacaste ' + okn + ' de ' + m.quiz.length + '. Necesitás 2. Repasá y reintentá.') + '</p>' +
+      (okn < 2 ? '<button class="btn ghost" data-a="cqretry" data-m="' + m.id + '">Reintentar el quiz</button>' : '') : '';
+    return qs + res;
+  }
+  function vModulo(id) {
+    var m = modById(id); if (!m) return '<p>Módulo no encontrado.</p><a class="btn ghost" href="#curso">Volver al curso</a>';
+    var c = cs(), exHtml = { candle: vCandle, size: vSize, trend: vTrend, expect: vExpect, plan: vPlan2 }[m.ex](), idx = CURSO.indexOf(m), nxt = CURSO[idx + 1];
+    return '<span class="eyebrow">Módulo ' + (idx + 1) + ' de ' + CURSO.length + ' · ' + m.mins + ' min</span>' +
+      '<h2 style="margin-top:4px">1 · Aprendé</h2><div class="card">' + m.intro.map(function (p) { return '<p style="margin:0 0 8px">' + rich(p) + '</p>'; }).join('') + '</div>' +
+      '<h2>2 · Probá: ' + esc(m.exTitle) + '</h2><p class="muted" style="margin-top:0">' + esc(m.exIntro) + '</p>' + exHtml +
+      '<h2>3 · Comprobá</h2>' + (c.ex[m.id] ? cquizHtml(m) : '<p class="muted">Primero completá el ejercicio de arriba para desbloquear las preguntas.</p>') +
+      (c.done[m.id] ? '<div class="callout" role="status"><b>Módulo completo.</b> ' + (nxt ? '' : '¡Terminaste el curso!') + '</div>' + (nxt ? '<a class="btn" href="#modulo-' + nxt.id + '">Siguiente módulo: ' + esc(nxt.t) + '</a>' : '<a class="btn" href="#curso">Ver mi certificado</a>') : '') +
+      '<a class="btn ghost" href="#curso" style="margin-top:10px">Volver al curso</a>';
+  }
+  function mModulo(id) {
+    var m = modById(id); if (!m) return;
+    if (m.ex === 'candle') { drawFn = drawBuilder; candleUpdate(); }
+    else if (m.ex === 'trend') { drawFn = drawTrend; drawFn(); }
+    else if (m.ex === 'expect') expUpdate();
+  }
+  ROUTES.curso = { t: 'Curso: Trading en práctica', tab: 'aprender', up: 'inicio', v: vCurso };
+  ROUTES.modulo = { t: function (a) { var m = modById(a); return m ? m.t : 'Módulo'; }, tab: 'aprender', up: 'curso', v: vModulo, m: mModulo };
+
+  actions.cprint = function () { try { window.print(); } catch (e) { /* sin impresión */ } };
+  actions.csnew = function () { sizeNew(); render(); };
+  actions.cssend = function () {
+    var s = CM.size, v = parseFloat(String($('#cs_ans').value).replace(',', '.'));
+    if (!isFinite(v)) { s.msg = 'Escribí un número.'; render(); return; }
+    var good = Math.abs(v - s.ans) <= Math.max(0.01, s.ans * 0.02);
+    if (good) { s.ok++; s.msg = '<b>Correcto.</b> ' + nf(s.cap, 0) + ' × ' + nf(s.risk, 1) + '% = $' + nf(s.cap * s.risk / 100, 2) + ' de riesgo; ÷ ' + nf(s.dist, 0) + ' = ' + nf(s.ans, 2) + ' unidades.'; s.done = true; }
+    else s.msg = 'No es ' + nf(v, 2) + '. Probá: riesgo en dinero = capital × riesgo% ÷ 100; unidades = riesgo en dinero ÷ distancia al stop.';
+    var c = cs();
+    if (s.ok >= 3 && !c.ex.m2) { c.ex.m2 = true; save(); checkModule('m2'); }
+    render();
+  };
+  actions.ctpick = function (t) {
+    var tr = CM.trend; if (!tr || tr.pick != null) return;
+    tr.pick = t.dataset.s;
+    if (tr.pick === E.duelRound(tr.seeds[tr.i]).trend) tr.ok++;
+    render();
+  };
+  actions.ctnext = function () {
+    var tr = CM.trend; if (!tr) return;
+    tr.i++; tr.pick = null;
+    if (tr.i >= tr.seeds.length) {
+      tr.over = true;
+      var c = cs();
+      if (tr.ok >= 4 && !c.ex.m3) { c.ex.m3 = true; save(); checkModule('m3'); }
+    }
+    render();
+  };
+  actions.ctretry = function () { trendNew(); render(); };
+  actions.cqans = function (t) {
+    var m = modById(t.dataset.m), qi = +t.dataset.q, key = m.id + ':' + qi;
+    if (CM.quiz[key] != null) return;
+    CM.quiz[key] = +t.dataset.o;
+    var okn = 0, ans = 0, c = cs();
+    m.quiz.forEach(function (q, i) { var p = CM.quiz[m.id + ':' + i]; if (p != null) { ans++; if (p === q.a) okn++; } });
+    if (ans === m.quiz.length && okn > (c.quiz[m.id] || 0)) { c.quiz[m.id] = okn; save(); checkModule(m.id); }
+    render();
+  };
+  actions.cqretry = function (t) { var m = modById(t.dataset.m); m.quiz.forEach(function (q, i) { delete CM.quiz[m.id + ':' + i]; }); render(); };
+  document.addEventListener('input', function (e) {
+    var t = e.target, k = t.dataset && t.dataset.cs;
+    if (!k) return;
+    if (k === 'candle') { CM.candle[t.dataset.k] = +t.value; var o = $('#cv_' + t.dataset.k); if (o) o.textContent = t.value; candleUpdate(); }
+    else if (k === 'exp') { CM.exp[t.dataset.k] = +t.value; var o2 = $('#cv_' + t.dataset.k); if (o2) o2.textContent = t.dataset.k === 'w' ? t.value + '%' : nf(+t.value, 1); expUpdate(); }
+    else if (k === 'name') { cs().name = t.value.slice(0, 60); save(); var w = $('#cert_who'); if (w) w.textContent = t.value || 'Tu nombre'; }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.cs === 'plan') { cs().plan[t.dataset.k] = t.value; planUpdate(); }
   });
 
   /* ---------- arranque ---------- */

@@ -1,10 +1,11 @@
-# Versión 4 · Jugá y aprendé
+# Versión 5 · Curso interactivo
 
-Novedad: botón **Jugá y aprendé** en Inicio y en Practicar, con 3 juegos (quiz relámpago, ¿compra, venta o esperás? y cazador de fractales), XP, niveles, racha diaria e insignias. No cambia la API.
+Novedad: **Curso interactivo "Trading en práctica"** (botón en Inicio y en Aprender): 5 módulos con ejercicio interactivo (armar velas, calcular tamaño de posición, clasificar tendencias, expectativa, armar tu plan), quiz de 3 preguntas y certificado de finalización imprimible. Se suma una insignia y 30 XP por módulo. No cambia la API.
 
 Para actualizar: copiá TODOS los archivos de esta carpeta (incluida `api`) al repo, subilos a GitHub con "Upload files", esperá a que Vercel termine y abrí/cerrá la app dos veces.
 
 ---
+
 
 # Trading Paso a Paso (v3)
 

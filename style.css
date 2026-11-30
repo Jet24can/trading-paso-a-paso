@@ -308,3 +308,20 @@ ol.steps { padding-left: 20px; margin: 12px 0; display: grid; gap: 8px; font-siz
 .streak { margin: 0 0 8px; font-weight: 700; color: var(--warn); font-size: .9rem; }
 .lg.a { color: var(--accent); }
 .lg.w { color: var(--warn); }
+
+/* ---------- Curso interactivo ---------- */
+.chal { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.chal li { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: .92rem; line-height: 1.35; }
+.chal li.ok { border-color: var(--up); background: color-mix(in srgb, var(--up) 10%, var(--surface)); }
+.chal .ck { font-weight: 700; min-width: 1.1em; }
+.bigexp { font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; }
+.bigexp.up { color: var(--up); }
+.bigexp.down { color: var(--down); }
+input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+dl.plan { margin: 6px 0 0; display: grid; gap: 6px; }
+dl.plan div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding-bottom: 4px; font-size: .9rem; }
+dl.plan dt { color: var(--muted); }
+dl.plan dd { margin: 0; font-weight: 600; text-align: right; }
+.cert { border: 2px solid var(--accent); border-radius: 16px; padding: 22px 18px; text-align: center; background: var(--surface); margin-top: 6px; }
+.cert h2 { font-family: var(--font-display); font-size: 1.6rem; margin: 6px 0 10px; }
+@media print { #tabs, #hdr, .noprint, .disc { display: none !important; } body { background: #fff; } }
