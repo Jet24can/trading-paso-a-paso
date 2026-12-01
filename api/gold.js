@@ -1,15 +1,15 @@
 /* Función de Vercel: trae velas del oro o del Nasdaq desde Yahoo Finance y las devuelve como JSON.
-   Ejemplos: /api/gold?symbol=GC=F  (1 hora, 1 año)   /api/gold?symbol=^NDX&interval=1d&range=10y
+   Ejemplos: /api/gold?symbol=GC=F  (1 hora, 1 año)   /api/gold?symbol=GC=F&interval=15m&range=1mo   /api/gold?symbol=^NDX&interval=1d&range=10y
    Yahoo no es una API oficial: si algún día cambia, la app sigue funcionando con datos simulados o con un CSV propio. */
 const SYMBOLS = ['GC=F', 'XAUUSD=X', '^NDX', 'NQ=F', 'GLD'];
-const RANGES = { '1h': ['3mo', '6mo', '1y', '2y'], '1d': ['5y', '10y', '20y', 'max'] };
+const RANGES = { '15m': ['5d', '1mo'], '1h': ['3mo', '6mo', '1y', '2y'], '1d': ['5y', '10y', '20y', 'max'] };
 
 module.exports = async function handler(req, res) {
   try {
     const q = req.query || {};
     const symbol = SYMBOLS.includes(q.symbol) ? q.symbol : 'GC=F';
-    const interval = q.interval === '1d' ? '1d' : '1h';
-    const range = RANGES[interval].includes(q.range) ? q.range : (interval === '1d' ? '10y' : '1y');
+    const interval = q.interval === '1d' ? '1d' : (q.interval === '15m' ? '15m' : '1h');
+    const range = RANGES[interval].includes(q.range) ? q.range : (interval === '1d' ? '10y' : (interval === '15m' ? '1mo' : '1y'));
     const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) +
       '?interval=' + interval + '&range=' + range + '&includePrePost=false';
     const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TradingPasoAPaso/1.0)', Accept: 'application/json' } });
@@ -22,7 +22,7 @@ module.exports = async function handler(req, res) {
       const o = qt.open[i], h = qt.high[i], l = qt.low[i], c = qt.close[i];
       if ([o, h, l, c].every((x) => typeof x === 'number' && isFinite(x)) && h >= l) out.push({ t: d.timestamp[i] * 1000, o, h, l, c });
     }
-    if (out.length < (interval === '1d' ? 100 : 200)) throw new Error('Llegaron muy pocas velas (' + out.length + ')');
+    if (out.length < (interval === '1d' ? 100 : (interval === '15m' ? 300 : 200))) throw new Error('Llegaron muy pocas velas (' + out.length + ')');
     /* ¿la última vela diaria sigue en formación? (el mercado todavía no cerró la rueda de hoy) */
     let partial = false;
     const reg = d.meta && d.meta.currentTradingPeriod && d.meta.currentTradingPeriod.regular;

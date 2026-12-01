@@ -649,12 +649,61 @@
       trades: trades, winRate: winRate, exposure: exposure, rstats: rstats, status: status, costSide: side };
   }
 
+
+  /* ---------- Multi-temporalidad: velas por sesión (el día de futuros arranca 18:00 NY) ---------- */
+  function sessAgg(c, hrs) {
+    var out = [], cur = null;
+    for (var i = 0; i < c.length; i++) {
+      var x = c[i], w = nyShift(x.t) - H1, day = Math.floor(w / DAY), xh = (w - day * DAY) / H1, k = day * 100 + Math.floor(xh / hrs);
+      if (cur && cur.k === k) { if (x.h > cur.h) cur.h = x.h; if (x.l < cur.l) cur.l = x.l; cur.c = x.c; }
+      else { cur = { t: x.t, k: k, o: x.o, h: x.h, l: x.l, c: x.c }; out.push(cur); }
+    }
+    return out;
+  }
+  /* Velas de 15 min ficticias a partir de las de 1 h (para el modo demo). */
+  function genIntra15(hourly, seed) {
+    var r = mulberry32(seed || 11), out = [];
+    hourly.forEach(function (b) {
+      var rng = b.h - b.l, n = 4, closes = [], i, p = b.o;
+      for (i = 0; i < n; i++) { var target = b.o + (b.c - b.o) * (i + 1) / n, v = i === n - 1 ? b.c : target + gauss(r) * rng * 0.18; closes.push(Math.min(b.h, Math.max(b.l, v))); }
+      var hiI = Math.floor(r() * n), loI = Math.floor(r() * n); if (loI === hiI) loI = (hiI + 1) % n;
+      for (i = 0; i < n; i++) {
+        var o = p, c2 = closes[i], hh = Math.max(o, c2) + Math.abs(gauss(r)) * rng * 0.06, ll = Math.min(o, c2) - Math.abs(gauss(r)) * rng * 0.06;
+        hh = Math.min(hh, b.h); ll = Math.max(ll, b.l);
+        if (i === hiI) hh = b.h; if (i === loI) ll = b.l;
+        out.push({ t: b.t + i * 900000, o: o, h: Math.max(hh, o, c2), l: Math.min(ll, o, c2), c: c2 }); p = c2;
+      }
+    });
+    return out;
+  }
+  /* Tendencia de una serie: EMA 20/50 + cierre. dir: 1 alcista, -1 bajista, 0 lateral/mixta. */
+  function mtfTrend(c) {
+    if (!c || c.length < 55) return null;
+    var cl = c.map(function (x) { return x.c; }), e20 = ema(cl, 20), e50 = ema(cl, 50), a = atr(c, 14), n = c.length - 1;
+    var dir = (cl[n] > e20[n] && e20[n] > e50[n]) ? 1 : ((cl[n] < e20[n] && e20[n] < e50[n]) ? -1 : 0);
+    return { dir: dir, close: cl[n], e20: e20[n], e50: e50[n], atr: a[n], atrPct: a[n] / cl[n] * 100 };
+  }
+  /* Regla: la dirección la dan 1D y 4H (deben coincidir); la entrada, 1H a favor. */
+  function mtfRule(d1, h4, h1) {
+    if (d1 === 0 || h4 === 0 || d1 !== h4) return { act: 'wait', why: 'El 1D y el 4H no coinciden (o alguno está lateral): no hay dirección clara.' };
+    if (h1 !== d1) return { act: 'wait', why: 'La dirección está clara (' + (d1 > 0 ? 'alcista' : 'bajista') + '), pero el 1H ' + (h1 === 0 ? 'está lateral' : 'va en contra: es un retroceso') + '. Se espera a que el 1H vuelva a favor.' };
+    return { act: d1 > 0 ? 'buy' : 'sell', why: 'Los tres marcos coinciden: dirección clara y entrada a favor.' };
+  }
+  function mtfRound(seed) {
+    var r = mulberry32(seed || 1), kinds = ['buy', 'sell', 'wait1', 'wait2', 'wait3'], k = kinds[Math.floor(r() * 5)], d = r() < 0.5 ? 1 : -1, d1, h4, h1;
+    if (k === 'buy') { d1 = 1; h4 = 1; h1 = 1; } else if (k === 'sell') { d1 = -1; h4 = -1; h1 = -1; }
+    else if (k === 'wait1') { d1 = d; h4 = d; h1 = -d; }
+    else if (k === 'wait2') { d1 = d; h4 = -d; h1 = r() < 0.5 ? d : -d; }
+    else { d1 = d; h4 = 0; h1 = r() < 0.5 ? d : 0; }
+    return { d1: d1, h4: h4, h1: h1, rule: mtfRule(d1, h4, h1) };
+  }
+
   var api = {
     mulberry32: mulberry32, genSeries: genSeries, sma: sma, ema: ema, rsi: rsi, atr: atr,
     checkExit: checkExit, buildSignals: buildSignals, metrics: metrics, maxDrawdown: maxDrawdown,
     backtest: backtest, calcRisk: calcRisk, capitalAfterLosses: capitalAfterLosses,
     journalR: journalR, parseCSV: parseCSV,
-    nyShift: nyShift, aggregate: aggregate, genIntraday: genIntraday, goldPrepare: goldPrepare, goldRun: goldRun, GOLD_DEF: GOLD_DEF,
+    nyShift: nyShift, aggregate: aggregate, sessAgg: sessAgg, genIntra15: genIntra15, mtfTrend: mtfTrend, mtfRule: mtfRule, mtfRound: mtfRound, genIntraday: genIntraday, goldPrepare: goldPrepare, goldRun: goldRun, GOLD_DEF: GOLD_DEF,
     holdRun: holdRun, rangeStats: rangeStats, goldCompare: goldCompare, fractals: fractals, duelRound: duelRound, duelResolve: duelResolve, duelProcessOk: duelProcessOk, fractalRound: fractalRound,
     macd: macd, IND_DEF: IND_DEF, indSeries: indSeries, indConds: indConds, indRun: indRun
   };

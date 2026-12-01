@@ -244,9 +244,10 @@
       (next ? '<a class="btn" href="#leccion-' + next.id + '">' + (done ? 'Continuar: ' : 'Empezar: ') + esc(next.title) + '</a>' :
         '<p class="ok-note">Ya pasaste por todas las lecciones. Seguí practicando en demo.</p>') + '</section>' +
       '<a class="btn gamebtn" href="#juego"><span>Jugá y aprendé</span><small>Quiz, gráficos y fractales con puntos y rachas</small></a>' +
-      '<a class="btn ghost gamebtn" href="#curso"><span>Curso interactivo: Trading en práctica</span><small>8 módulos con ejercicios, quiz y certificado</small></a>' +
+      '<a class="btn ghost gamebtn" href="#curso"><span>Curso interactivo: Trading en práctica</span><small>9 módulos con ejercicios, quiz y certificado</small></a>' +
       '<h2>Tres niveles</h2><div class="levels">' + C.levels.map(levelCard).join('') + '</div>' +
       '<h2>Para practicar</h2><div class="tools">' +
+      '<a class="tool" href="#oromtf"><b>Oro multi-temporalidad</b><span>1D, 7H, 4H, 1H y 15m en una pantalla.</span></a>' +
       '<a class="tool" href="#orodiario"><b>Oro diario</b><span>Solo compra contra comprar y mantener.</span></a>' +
       '<a class="tool" href="#oro"><b>Oro swing</b><span>Gráfico con EMAs, señales, stop y objetivo.</span></a>' +
       '<a class="tool" href="#simulador"><b>Simulador</b><span>Operá velas simuladas con stop y objetivo.</span></a>' +
@@ -259,7 +260,7 @@
 
   /* ---------- Aprender ---------- */
   function vAprender() {
-    return '<a class="btn ghost gamebtn" href="#curso" style="margin-top:0"><span>Curso interactivo: Trading en práctica</span><small>8 módulos con ejercicios, quiz y certificado</small></a>' + C.levels.map(function (lv) {
+    return '<a class="btn ghost gamebtn" href="#curso" style="margin-top:0"><span>Curso interactivo: Trading en práctica</span><small>9 módulos con ejercicios, quiz y certificado</small></a>' + C.levels.map(function (lv) {
       var p = levelProgress(lv.id), ls = lessonsOf(lv.id);
       return '<div class="lvl-head" style="--c:var(--lv' + lv.n + ')"><h2>' + esc(lv.name) + '</h2><span class="tag">Nivel ' + lv.n + ' · ' + p.done + '/' + p.total + '</span></div>' +
         '<p class="muted" style="margin:-4px 0 12px">' + esc(lv.desc) + '</p>' +
@@ -340,8 +341,9 @@
   /* ---------- Practicar ---------- */
   function vPracticar() {
     return '<div class="stack">' +
-      [['curso', 'Curso interactivo', 'Trading en práctica: 8 módulos con ejercicios interactivos, quiz y certificado de finalización.'],
+      [['curso', 'Curso interactivo', 'Trading en práctica: 9 módulos con ejercicios interactivos, quiz y certificado de finalización.'],
        ['juego', 'Jugá y aprendé', 'Juegos cortos con puntos, niveles y racha: quiz, compra/venta/esperar sobre gráficos y cazador de fractales.'],
+       ['oromtf', 'Oro multi-temporalidad', 'El mismo oro en 1D, 7H, 4H, 1H y 15m: tendencia por marco, sesión de cada vela y cuánto pesa el spread.'],
        ['orodiario', 'Oro diario: solo compra vs mantener', 'GLD (el CEDEAR de IOL lo replica): probá 4 reglas de solo compra y compará con comprar y mantener, por período.'],
        ['oro', 'Oro swing con gráfico', 'Tu estrategia con EMA 20/50: velas 1D y 4H, cuándo comprar o vender, stop, objetivo y resultado.'],
        ['oroind', 'Oro con EMA, RSI y MACD', 'La estrategia del video de los 3 indicadores, con compra y venta, gráfico, stop y objetivo.'],
@@ -2231,7 +2233,7 @@
   }
   function vModulo(id) {
     var m = modById(id); if (!m) return '<p>Módulo no encontrado.</p><a class="btn ghost" href="#curso">Volver al curso</a>';
-    var c = cs(), exHtml = { candle: vCandle, size: vSize, trend: vTrend, expect: vExpect, plan: vPlan2, rsi: vRsi, fractal: vFx, clock: vClock }[m.ex](), idx = CURSO.indexOf(m), nxt = CURSO[idx + 1];
+    var c = cs(), exHtml = { candle: vCandle, size: vSize, trend: vTrend, expect: vExpect, plan: vPlan2, rsi: vRsi, fractal: vFx, clock: vClock, mtf: vMtf }[m.ex](), idx = CURSO.indexOf(m), nxt = CURSO[idx + 1];
     return '<span class="eyebrow">Módulo ' + (idx + 1) + ' de ' + CURSO.length + ' · ' + m.mins + ' min</span>' +
       '<h2 style="margin-top:4px">1 · Aprendé</h2><div class="card">' + m.intro.map(function (p) { return '<p style="margin:0 0 8px">' + rich(p) + '</p>'; }).join('') + '</div>' +
       '<h2>2 · Probá: ' + esc(m.exTitle) + '</h2><p class="muted" style="margin-top:0">' + esc(m.exIntro) + '</p>' + exHtml +
@@ -2564,6 +2566,143 @@
     if (t.dataset && t.dataset.od === 'od_strat') { odS().strat = t.value; save(); render(); }
     else if (t.dataset && t.dataset.od === 'od_cost') { odS().cost = parseFloat(t.value); save(); render(); }
   });
+
+  /* ---------- Oro multi-temporalidad: 1D, 7H, 4H, 1H y 15m ---------- */
+  var MT = { src: 'live', tf: '4h', raw1: null, raw15: null, sets: null, info: '', loading: false, err: '', seed: 3, started: false };
+  var MT_TF = [['1d', '1D'], ['7h', '7H'], ['4h', '4H'], ['1h', '1H'], ['15m', '15m']];
+  var MT_ROW = [['1d', 'Diario (1D)'], ['4h', '4 horas (4H)'], ['1h', '1 hora (1H)'], ['15m', '15 minutos'], ['7h', '7 horas (7H)']];
+  function mtfBuild() {
+    var raw = MT.raw1; MT.sets = null;
+    if (!raw || raw.length < 400) return;
+    var live = MT.src === 'live', cut = function (a) { return live ? a.slice(0, -1) : a; }, o = {};
+    o['1h'] = cut(raw); o['4h'] = cut(E.sessAgg(raw, 4)); o['7h'] = cut(E.sessAgg(raw, 7)); o['1d'] = cut(E.sessAgg(raw, 24));
+    if (MT.raw15 && MT.raw15.length >= 400) o['15m'] = cut(MT.raw15);
+    MT.sets = o;
+    if (!o[MT.tf]) MT.tf = '4h';
+  }
+  function mtfDemo(msg) {
+    MT.src = 'demo'; MT.raw1 = E.genIntraday({ days: 220, seed: MT.seed }); MT.raw15 = E.genIntra15(MT.raw1.slice(-500), MT.seed);
+    MT.info = 'Datos simulados (ficticios). Sirven para entender cómo se ve cada temporalidad.'; if (msg) MT.err = msg; mtfBuild();
+  }
+  function mtfFetch() {
+    MT.loading = true; MT.err = '';
+    var get = function (iv, rg) {
+      return Promise.resolve().then(function () { return fetch('api/gold?symbol=GC%3DF&interval=' + iv + '&range=' + rg); }).then(function (r) {
+        return r.json().catch(function () { throw new Error('La respuesta no es válida (' + r.status + ')'); }).then(function (j) {
+          if (!r.ok || !j.candles || !j.candles.length) throw new Error(j && j.error ? j.error : 'Error ' + r.status);
+          return j.candles;
+        });
+      });
+    };
+    Promise.all([get('1h', '6mo'), get('15m', '1mo').catch(function () { return null; })]).then(function (res) {
+      MT.src = 'live'; MT.raw1 = res[0]; MT.raw15 = res[1]; MT.err = res[1] ? '' : 'No llegaron las velas de 15 minutos; el resto funciona.';
+      MT.info = 'GC=F (futuros del oro) · actualizado ' + fdt(Date.now()) + ' · último dato ' + fdt(res[0][res[0].length - 1].t) + '. 15m: solo el último mes.';
+      mtfBuild();
+    }).catch(function (e) {
+      mtfDemo('No pude traer datos en vivo (' + (e && e.message ? e.message : 'sin conexión') + '). Muestro datos simulados.');
+    }).then(function () { MT.loading = false; if (cur.name === 'oromtf') render(); });
+  }
+  function mtfNyHour(t) { return new Date(E.nyShift(t) - 7 * 3600000).getUTCHours(); }
+  function mtfSess(t) { var h = mtfNyHour(t); return (h >= 18 || h < 1) ? 'Asia' : (h < 8 ? 'Londres' : (h < 15 ? 'Nueva York' : 'Tramo final')); }
+  var MT_DIR = { 1: ['▲ Alcista', 'up'], '-1': ['▼ Bajista', 'down'], 0: ['▬ Lateral', ''] };
+  function vOroMtf() {
+    var o = '<p class="muted" style="margin-top:0">El mismo oro en 5 tamaños de vela. Las grandes (<b>1D y 4H</b>) dicen hacia dónde; la <b>1H</b> dice cuándo; la <b>15m</b> solo afina la entrada.</p>';
+    o += '<div class="card" style="margin-bottom:12px"><span class="eyebrow">Datos</span><div class="seg" style="grid-template-columns:1fr 1fr">' +
+      [['live', 'En vivo'], ['demo', 'Simulados']].map(function (i) { return '<button data-a="mtfsrc" data-v="' + i[0] + '" aria-pressed="' + (MT.src === i[0]) + '">' + i[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="mono muted" style="font-size:.76rem;margin:10px 0 0">' + (MT.loading ? 'Cargando datos…' : esc(MT.info || '')) + '</p>' +
+      (MT.src === 'live' ? '<button class="btn ghost sm" data-a="mtfsrc" data-v="live" style="margin-top:8px"' + (MT.loading ? ' disabled' : '') + '>Actualizar</button>' : '') + '</div>';
+    if (MT.err) o += '<div class="callout warn" role="status">' + esc(MT.err) + '</div>';
+    var S_ = MT.sets;
+    if (!S_) return o + '<div class="callout">' + (MT.loading ? 'Trayendo las velas…' : 'Todavía no hay datos.') + '</div>';
+    var tr = {}, cost = gcfg().costPts;
+    MT_ROW.forEach(function (r) { tr[r[0]] = S_[r[0]] ? E.mtfTrend(S_[r[0]]) : null; });
+    var rule = (tr['1d'] && tr['4h'] && tr['1h']) ? E.mtfRule(tr['1d'].dir, tr['4h'].dir, tr['1h'].dir) : null;
+    if (rule) {
+      var lab = { buy: 'Buscar COMPRA', sell: 'Buscar VENTA', wait: 'ESPERAR' }[rule.act];
+      o += '<div class="gsig"><span class="sigbadge ' + (rule.act === 'wait' ? 'wait' : (rule.act === 'buy' ? 'buy' : 'sell')) + '">' + lab + '</span><div><b>Según la regla de los 3 marcos</b><div class="muted" style="font-size:.85rem">' + esc(rule.why) + (tr['15m'] && rule.act !== 'wait' ? ' El 15m está ' + MT_DIR[tr['15m'].dir][0].slice(2).toLowerCase() + (tr['15m'].dir === tr['1d'].dir ? ': coincide, sirve para afinar.' : ': todavía no acompaña, esperá para afinar.') : '') + ' Informativo: no es una recomendación.</div></div></div>';
+    }
+    o += '<h2>Semáforo por marco</h2><div class="scroll"><table><thead><tr><th>Marco</th><th>Tendencia</th><th class="num">ATR (USD)</th><th class="num">Spread / ATR</th></tr></thead><tbody>' +
+      MT_ROW.map(function (r) {
+        var t = tr[r[0]]; if (!t) return '<tr><td>' + r[1] + '</td><td colspan="3" class="muted">Sin datos</td></tr>';
+        var pc = cost / t.atr * 100;
+        return '<tr><td>' + r[1] + '</td><td class="' + MT_DIR[t.dir][1] + '">' + MT_DIR[t.dir][0] + '</td><td class="num">' + nf(t.atr, 2) + '</td><td class="num ' + (pc > 25 ? 'down' : '') + '">' + nf(pc, 0) + '%</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="muted" style="font-size:.8rem;margin:6px 0 0">Alcista = cierre sobre la EMA 20 y la EMA 20 sobre la EMA 50 (bajista, al revés). ATR = cuánto se mueve una vela típica. "Spread / ATR" = qué parte de ese movimiento se va en el costo de $' + nf(cost, 2) + ' por onza: cuanto más alto, más difícil ganar con esa vela.</p>';
+    var cs_ = S_[MT.tf] || [], last = cs_[cs_.length - 1];
+    o += '<h2>Gráfico</h2><div class="seg" style="grid-template-columns:repeat(5,1fr)">' + MT_TF.map(function (i) { return '<button data-a="mtftf" data-v="' + i[0] + '" aria-pressed="' + (MT.tf === i[0]) + '"' + (S_[i[0]] ? '' : ' disabled') + '>' + i[1] + '</button>'; }).join('') + '</div>' +
+      '<canvas class="cv gcv" id="mtcv" role="img" aria-label="Gráfico de velas del oro en la temporalidad elegida" style="margin-top:10px"></canvas>' +
+      '<p class="gleg"><span><i style="background:' + css('--accent') + '"></i>EMA 20</span> <span><i style="background:' + css('--warn') + '"></i>EMA 50</span></p>';
+    if (last) o += '<p class="muted" style="font-size:.85rem;margin:4px 0 0">Última vela cerrada: ' + fdt(last.t) + ' (hora de tu teléfono)' + (MT.tf === '1d' ? '' : ' · sesión: <b>' + mtfSess(last.t) + '</b>') + '.</p>';
+    o += '<div class="callout warn" style="margin-top:14px"><b>Ojo.</b> Esto muestra el contexto, no prueba que operar en una temporalidad gane más que en otra. ' + (MT.src === 'live' ? 'Los datos de 15m en vivo cubren solo el último mes, alcanza para practicar pero no para validar una estrategia.' : 'Con datos simulados la tendencia es inventada.') + ' Es educativo, no una recomendación de inversión.</div>';
+    return o;
+  }
+  function mOroMtf() {
+    if (!MT.started) { MT.started = true; mtfFetch(); }
+    drawFn = function () {
+      var cv = $('#mtcv'), cs_ = MT.sets && MT.sets[MT.tf]; if (!cv || !cs_ || cs_.length < 55) return;
+      var cl = cs_.map(function (x) { return x.c; }), e20 = E.ema(cl, 20), e50 = E.ema(cl, 50), from = Math.max(0, cs_.length - 70);
+      drawCandles(cv, cs_.slice(from), { h: 260, slots: 70, ema: e20.slice(from), ema2: e50.slice(from) });
+    };
+    drawFn();
+  }
+  ROUTES.oromtf = { t: 'Oro · multi-temporalidad', tab: 'practicar', up: 'practicar', v: vOroMtf, m: mOroMtf };
+  actions.mtfsrc = function (t) {
+    if (MT.loading) return;
+    if (t.dataset.v === 'demo') { MT.err = ''; mtfDemo(); render(); } else { MT.err = ''; mtfFetch(); render(); }
+  };
+  actions.mtftf = function (t) { MT.tf = t.dataset.v; render(); };
+
+  /* --- módulo 9: multi-temporalidad --- */
+  CURSO.push({ id: 'm9', t: 'Multi-temporalidad: 1D, 4H, 1H y 15m', mins: 8, ex: 'mtf',
+    intro: ['Cada temporalidad es la misma historia contada con velas de distinto tamaño: **1D**, **7H**, **4H**, **1H**, **15m**. Ninguna es "la correcta": sirven para cosas distintas.',
+      'Regla simple de 3 marcos: el **1D y el 4H** dicen hacia dónde (deben coincidir); el **1H** dice cuándo (tiene que ir a favor); el **15m** solo afina la entrada. Si las grandes no coinciden, no hay dirección: **esperás**.',
+      'Cuanto más chica la vela, más ruido y más operaciones, y el **spread pesa más** sobre cada una. Que una temporalidad sea mejor que otra **no está demostrado**: se prueba con datos. Tendencia alcista = cierre sobre la EMA 20 y la EMA 20 sobre la EMA 50.'],
+    exTitle: 'Leé los 3 marcos', exIntro: 'Mirá la tendencia en cada marco y decidí: ¿comprar, vender o esperar? Necesitás 4 de 5.',
+    quiz: [
+      { q: 'Según la regla del módulo, ¿qué marcos definen la dirección?', o: ['El 1D y el 4H, y deben coincidir', 'Solo el 15m', 'Cualquiera que dé la señal más rápido', 'Solo el 1H'], a: 0, why: 'Las grandes dan la dirección. El 1H da el momento y el 15m afina.' },
+      { q: 'El 1D y el 4H son alcistas pero el 1H está bajando. ¿Qué hacés?', o: ['Espero a que el 1H vuelva a subir: es un retroceso', 'Vendo porque el 1H baja', 'Compro igual, sin esperar', 'Cambio al 15m y vendo'], a: 0, why: 'La dirección es alcista; el 1H en contra es un retroceso. Se espera a que vuelva a favor.' },
+      { q: '¿Por qué suele ser más difícil ganar operando en 15m?', o: ['Las velas se mueven poco y el spread se come una parte mayor de cada operación', 'Porque el 15m no tiene tendencia', 'Porque no se puede usar la EMA', 'Porque solo funciona de noche'], a: 0, why: 'Con un ATR chico, el mismo costo fijo pesa mucho más (se ve en la columna "Spread / ATR").' }
+    ] });
+  var MT_BTN = { buy: 'Comprar', sell: 'Vender', wait: 'Esperar' };
+  function mtfSeeds() {
+    var want = ['buy', 'wait', 'sell', 'wait', 'wait'], out = [], s = Math.floor(Math.random() * 5e5) + 1, tries = 0, i, used = {};
+    for (i = 0; i < want.length; i++) { for (; tries < 6000; s++, tries++) { var r = E.mtfRound(s); if (r.rule.act === want[i] && (want[i] !== 'wait' || !used[r.rule.why])) { used[r.rule.why] = 1; out.push(s++); break; } } }
+    return shuffled(out);
+  }
+  function mtfNew() { CM.mtf = { seeds: mtfSeeds(), i: 0, ok: 0, pick: null, over: false }; }
+  function vMtf() {
+    if (!CM.mtf) mtfNew();
+    var t = CM.mtf, n = t.seeds.length;
+    if (t.over) {
+      var ok = t.ok >= 4;
+      return '<div class="card"><h2 style="margin:0">' + t.ok + ' de ' + n + '</h2><p class="muted" style="margin:6px 0 0">' + (ok ? 'Aprobado. Ya leés los 3 marcos.' : 'Necesitás 4. Repasá la regla y probá de nuevo.') + '</p></div>' +
+        '<button class="btn' + (ok ? ' ghost' : '') + '" data-a="cmretry" style="margin-top:10px">' + (ok ? 'Practicar otra vez' : 'Reintentar') + '</button>';
+    }
+    var r = E.mtfRound(t.seeds[t.i]);
+    var row = function (name, d) { return '<tr><td>' + name + '</td><td class="' + MT_DIR[d][1] + '"><b>' + MT_DIR[d][0] + '</b></td></tr>'; };
+    return '<div class="gbar"><span class="mono">Situación ' + (t.i + 1) + ' de ' + n + '</span><span class="mono">Aciertos ' + t.ok + '</span></div>' +
+      '<table><thead><tr><th>Marco</th><th>Tendencia</th></tr></thead><tbody>' + row('Diario (1D)', r.d1) + row('4 horas (4H)', r.h4) + row('1 hora (1H)', r.h1) + '</tbody></table>' +
+      (t.pick == null
+        ? '<p class="qt" style="margin:12px 0 8px">¿Qué hacés?</p><div class="stack">' + ['buy', 'sell', 'wait'].map(function (k) { return '<button class="btn ghost" data-a="cmpick" data-s="' + k + '">' + MT_BTN[k] + '</button>'; }).join('') + '</div>'
+        : '<div class="callout" role="status" style="margin-top:10px">' + (t.pick === r.rule.act ? '<b>Correcto.</b> ' : '<b>No era esa.</b> Lo correcto: ' + MT_BTN[r.rule.act].toLowerCase() + '. ') + esc(r.rule.why) + '</div><button class="btn" data-a="cmnext">' + (t.i === n - 1 ? 'Ver resultado' : 'Siguiente') + '</button>');
+  }
+  actions.cmpick = function (t) {
+    var tr = CM.mtf; if (!tr || tr.pick != null) return;
+    tr.pick = t.dataset.s;
+    if (tr.pick === E.mtfRound(tr.seeds[tr.i]).rule.act) tr.ok++;
+    render();
+  };
+  actions.cmnext = function () {
+    var tr = CM.mtf; if (!tr) return;
+    tr.i++; tr.pick = null;
+    if (tr.i >= tr.seeds.length) {
+      tr.over = true;
+      var c = cs();
+      if (tr.ok >= 4 && !c.ex.m9) { c.ex.m9 = true; save(); checkModule('m9'); }
+    }
+    render();
+  };
+  actions.cmretry = function () { mtfNew(); render(); };
 
   /* ---------- arranque ---------- */
   applyTheme();

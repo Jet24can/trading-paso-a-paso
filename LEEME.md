@@ -1,10 +1,10 @@
-# Trading Paso a Paso — v6
+# Trading Paso a Paso — v7
 
-Novedades v6
-- Curso: 3 módulos nuevos (6 RSI y MACD, 7 Fractales, 8 Sesiones y vela de 7H). Ahora son 8; el certificado pide los 8.
-- Practicar → "Oro diario: solo compra vs mantener": 4 reglas de solo compra sobre GLD (datos de IOL desde 2006) comparadas con comprar y mantener, por período y con costos ajustables. Botón de datos en vivo (usa api/gold).
-- Nuevo archivo: gld-data.js (datos del oro). api/gold.js ahora acepta GLD.
+Novedades v7
+- Practicar → "Oro multi-temporalidad": el mismo oro en 1D, 7H, 4H, 1H y 15m. Semáforo de tendencia por marco, regla de los 3 marcos (1D+4H dirección, 1H entrada), sesión de cada vela y cuánto pesa el spread según la temporalidad. Datos en vivo o simulados.
+- Curso: módulo 9 "Multi-temporalidad". Ahora son 9 módulos; el certificado pide los 9.
+- api/gold.js acepta velas de 15 minutos (último mes).
 
 Subir: GitHub → Add file → Upload files → arrastrar TODO el contenido (incluida la carpeta api) → Commit. Vercel despliega solo.
-Si no ves los cambios: cerrá y abrí la app (el service worker pasó a tpp-v6).
+Si no ves los cambios: cerrá y abrí la app (service worker tpp-v7).
 Contenido educativo; no es recomendación de inversión.
